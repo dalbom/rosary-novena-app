@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261129203542'; // build.sh 가 빌드 시각으로 바꿔 넣음
+const APP_VERSION = '20261129204633'; // build.sh 가 빌드 시각으로 바꿔 넣음
 const TOTAL = 54, HALF = 27, KEY = 'novena.v1';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -93,6 +93,15 @@ function beadsSvg(cur) {
   });
   return s + '</svg>';
 }
+
+// ---------- 누른 위치 ----------
+// 아이폰에서 투명 스위치를 누르면 click 이벤트 좌표가 실제 손가락 위치가 아니게 올 수 있어,
+// 손가락이 닿는 순간(touchstart/pointerdown)의 위치를 기억했다가 판단에 쓴다.
+let lastTap = { x: null, t: 0 };
+const rememberTap = (x) => { lastTap = { x, t: Date.now() }; };
+document.addEventListener('touchstart', (e) => { if (e.touches[0]) rememberTap(e.touches[0].clientX); }, { capture: true, passive: true });
+document.addEventListener('pointerdown', (e) => rememberTap(e.clientX), { capture: true, passive: true });
+function tapX(e) { return lastTap.x != null && Date.now() - lastTap.t < 1500 ? lastTap.x : e.clientX; }
 
 // ---------- 햅틱 ----------
 // 안드로이드: navigator.vibrate / 아이폰(iOS 18+ Safari): 숨긴 <input type=checkbox switch>를 누르면 나는 시스템 햅틱을 이용
@@ -349,7 +358,7 @@ function renderSession(v, s) {
     if (e.target.closest('.taphint')) return;
     if (e.target.closest('#pClose')) { data.session = null; save(); ui.tab = 'list'; ui.detail = it.id; return render(); }
     if (!e.target.closest('#pcard')) return;
-    if (e.clientX < window.innerWidth * 0.3) { if (s.step > 0) { haptic(); s.step--; save(); render(); } return; }
+    if (tapX(e) < window.innerWidth * 0.3) { if (s.step > 0) { haptic(); s.step--; save(); render(); } return; }
     if (s.step < steps.length - 1) { haptic(); s.step++; save(); return render(); }
     haptic(2);
     it.done = it.done || {}; it.done[s.date] = true; data.session = null; save();
