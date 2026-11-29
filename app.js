@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261129204633'; // build.sh 가 빌드 시각으로 바꿔 넣음
+const APP_VERSION = '20261129205957'; // build.sh 가 빌드 시각으로 바꿔 넣음
 const TOTAL = 54, HALF = 27, KEY = 'novena.v1';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -339,7 +339,8 @@ function renderSession(v, s) {
   if (IS_IOS && data.haptics !== false) {
     const mk = () => { const i = document.createElement('input'); i.type = 'checkbox'; i.setAttribute('switch', ''); i.className = 'hapsw'; i.tabIndex = -1; i.setAttribute('aria-hidden', 'true'); return i; };
     const pt = $('.ptext', v), bd = $('.beads', v);
-    if (pt) { const i = mk(); pt.appendChild(i); requestAnimationFrame(() => { i.style.height = pt.scrollHeight + 'px'; }); }
+    // 스위치는 손가락 끌기를 가로채 스크롤을 막으므로, 스크롤이 필요한 긴 기도문 위에는 깔지 않는다.
+    if (pt && pt.scrollHeight <= pt.clientHeight + 2) { const i = mk(); pt.appendChild(i); }
     if (bd) bd.appendChild(mk());
   }
   // 처음 한 번: 터치 구역 안내
