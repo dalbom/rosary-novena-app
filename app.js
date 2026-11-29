@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261127235747'; // build.sh 가 빌드 시각으로 바꿔 넣음
+const APP_VERSION = '20261129203542'; // build.sh 가 빌드 시각으로 바꿔 넣음
 const TOTAL = 54, HALF = 27, KEY = 'novena.v1';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -98,6 +98,7 @@ function beadsSvg(cur) {
 // 안드로이드: navigator.vibrate / 아이폰(iOS 18+ Safari): 숨긴 <input type=checkbox switch>를 누르면 나는 시스템 햅틱을 이용
 function hapticOnce() {
   if (navigator.vibrate) { navigator.vibrate(12); return; }
+  if (IS_IOS && $('.hapsw')) return; // 기도 화면에서는 투명 스위치가 직접 햅틱을 낸다
   try {
     const label = document.createElement('label');
     const input = document.createElement('input');
@@ -324,6 +325,14 @@ function renderSession(v, s) {
       <h2>${esc(st.title)}${st.count ? `<small>${st.count[0]} / ${st.count[1]}</small>` : ''}</h2>${dots}${body}
     </div></div>${showBeads ? `<div class="beads">${beadsSvg(st.bead != null ? st.bead : -1)}</div>` : ''}</div>
     <div class="phint"><span>‹ 이전</span><span>${s.step === steps.length - 1 ? '터치하여 마침 ✓' : '다음 ›'}</span></div></div>`;
+  // 아이폰 햅틱: iOS 26.5부터 코드로 누른 스위치는 햅틱이 나지 않으므로,
+  // 누르는 영역 위에 투명한 <input type=checkbox switch>를 깔아 손가락이 스위치를 직접 누르게 한다.
+  if (IS_IOS && data.haptics !== false) {
+    const mk = () => { const i = document.createElement('input'); i.type = 'checkbox'; i.setAttribute('switch', ''); i.className = 'hapsw'; i.tabIndex = -1; i.setAttribute('aria-hidden', 'true'); return i; };
+    const pt = $('.ptext', v), bd = $('.beads', v);
+    if (pt) { const i = mk(); pt.appendChild(i); requestAnimationFrame(() => { i.style.height = pt.scrollHeight + 'px'; }); }
+    if (bd) bd.appendChild(mk());
+  }
   // 처음 한 번: 터치 구역 안내
   if (!data.tapHintSeen) {
     const card = $('#pcard'), r = card.getBoundingClientRect();
