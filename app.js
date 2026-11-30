@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261129205957'; // build.sh 가 빌드 시각으로 바꿔 넣음
+const APP_VERSION = '20261201005744'; // build.sh 가 빌드 시각으로 바꿔 넣음
 const TOTAL = 54, HALF = 27, KEY = 'novena.v1';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -15,7 +15,7 @@ const today = () => ymd(new Date());
 const fmt = (s) => { const d = parse(s); return `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}.`; };
 
 // ---------- 저장 ----------
-let data = { intentions: [], texts: {}, session: null };
+let data = { intentions: [], session: null };
 try { const raw = localStorage.getItem(KEY); if (raw) data = Object.assign(data, JSON.parse(raw)); } catch (e) { /* 저장소 사용 불가 시 메모리로만 동작 */ }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { toast('저장하지 못했습니다'); } };
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
@@ -33,7 +33,8 @@ function dayInfo(n) {
   const phase = n <= HALF ? PHASES[0] : PHASES[1];
   return { mystery, phase, phaseDay: n <= HALF ? n : n - HALF };
 }
-const textOf = (k) => (data.texts[k] != null ? data.texts[k] : (PRAYERS[k] ? PRAYERS[k].text : ''));
+const textOf = (k) => (PRAYERS[k] ? PRAYERS[k].text : '');
+delete data.texts; // 예전 버전의 기도문 수정 내용은 쓰지 않음
 
 // ---------- 기도 순서 (사용자 제공 기도문 파일의 구성) ----------
 function buildSteps(n) {
@@ -77,18 +78,51 @@ const BEADS = (() => {
   return { arr, h: y + 10 };
 })();
 // 십자가가 아래, 위로 올라가며 바친다 (y 좌표를 뒤집어 그림)
+// 묵주 재질: [이름, 밝은 빛, 본색, 그림자, 줄 색]
+const BEAD_MATS = {
+  basic:  ['기본', null, null, null, null],
+  wood:   ['나무', '#c99766', '#8a5a2e', '#4a2c12', '#7a5a3a'],
+  silver: ['은',   '#ffffff', '#c3c8cd', '#6d747b', '#a9afb5'],
+  gold:   ['금',   '#fff3c4', '#d6a73c', '#8a6414', '#c9a24a'],
+  jade:   ['옥',   '#c9eed9', '#5fa883', '#245f43', '#6e8f7c'],
+  pearl:  ['진주', '#ffffff', '#ece5d9', '#b5aa98', '#cfc6b8'],
+  rose:   ['장미석', '#fff0f2', '#e2aab4', '#a66f7a', '#c99aa2'],
+  onyx:   ['흑요석', '#8a8f99', '#33363d', '#0d0e11', '#55585f'],
+};
+function beadGrad(id, k) {
+  const [, hi, base, dark] = BEAD_MATS[k];
+  return `<radialGradient id="${id}" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="${hi}"/><stop offset=".45" stop-color="${base}"/><stop offset="1" stop-color="${dark}"/></radialGradient>`;
+}
 function beadsSvg(cur) {
   const H = BEADS.h, Y = (y) => H - y;
-  let s = `<svg viewBox="0 0 30 ${BEADS.h}" preserveAspectRatio="xMidYMid meet"><line x1="15" y1="10" x2="15" y2="${BEADS.h - 26}" style="stroke:rgba(var(--ink),.2)" stroke-width="1"/>`;
+  const mat = BEAD_MATS[data.bead] && data.bead !== 'basic' ? data.bead : null;
+  if (!mat) {
+    let s = `<svg viewBox="0 0 30 ${BEADS.h}" preserveAspectRatio="xMidYMid meet"><line x1="15" y1="10" x2="15" y2="${BEADS.h - 26}" style="stroke:rgba(var(--ink),.2)" stroke-width="1"/>`;
+    BEADS.arr.forEach((b, i) => {
+      const on = i < cur, now = i === cur;
+      // 지난 알: 신비 색 / 지금 알: 밝은 상아색 + 얇은 테 / 남은 알: 빈 알
+      const fill = now ? 'var(--cur)' : on ? 'var(--accent)' : 'var(--bead-empty)';
+      if (b.t === 'x') s += `<path d="M15 ${H - 27}v24M8 ${H - 20}h14" style="stroke:${now || on ? (now ? 'var(--accent)' : fill) : 'rgba(var(--ink),.3)'}" stroke-width="${now ? 3.6 : 3}" stroke-linecap="round"/>`;
+      else {
+        const r = (b.t === 'L' ? 5.6 : 3.4) + (now ? 1.2 : 0);
+        if (now) s += `<circle cx="15" cy="${Y(b.y)}" r="${r + 2.6}" style="fill:var(--bg);stroke:var(--accent)" stroke-width="1"/>`;
+        s += `<circle cx="15" cy="${Y(b.y)}" r="${r}" style="fill:${fill};stroke:${now ? 'var(--accent)' : on ? 'none' : 'rgba(var(--ink),.28)'}"${on ? ' fill-opacity=".8"' : ''} stroke-width=".7"/>`;
+      }
+    });
+    return s + '</svg>';
+  }
+  // 재질 묵주: 바친 알·지금 알은 선명하게, 남은 알은 흐리게
+  const [, hi, base, dark, cord] = BEAD_MATS[mat];
+  let s = `<svg viewBox="0 0 30 ${BEADS.h}" preserveAspectRatio="xMidYMid meet"><defs>${beadGrad('bm', mat)}</defs>
+    <line x1="15" y1="10" x2="15" y2="${BEADS.h - 26}" stroke="${cord}" stroke-opacity=".7" stroke-width="1"/>`;
   BEADS.arr.forEach((b, i) => {
-    const on = i < cur, now = i === cur;
-    // 지난 알: 신비 색 / 지금 알: 밝은 상아색 + 얇은 테 / 남은 알: 어두운 빈 알
-    const fill = now ? 'var(--cur)' : on ? 'var(--accent)' : 'var(--bead-empty)';
-    if (b.t === 'x') s += `<path d="M15 ${H - 27}v24M8 ${H - 20}h14" style="stroke:${now || on ? (now ? 'var(--accent)' : fill) : 'rgba(var(--ink),.3)'}" stroke-width="${now ? 3.6 : 3}" stroke-linecap="round"/>`;
-    else {
+    const on = i < cur, now = i === cur, op = now || on ? 1 : 0.38;
+    if (b.t === 'x') {
+      s += `<g opacity="${op}"><path d="M15 ${H - 27}v24M8 ${H - 20}h14" stroke="${dark}" stroke-width="${now ? 4.4 : 3.8}" stroke-linecap="round"/><path d="M15 ${H - 27}v24M8 ${H - 20}h14" stroke="${base}" stroke-width="${now ? 2.6 : 2.2}" stroke-linecap="round"/></g>`;
+    } else {
       const r = (b.t === 'L' ? 5.6 : 3.4) + (now ? 1.2 : 0);
-      if (now) s += `<circle cx="15" cy="${Y(b.y)}" r="${r + 2.6}" style="fill:var(--bg);stroke:var(--accent)" stroke-width="1"/>`;
-      s += `<circle cx="15" cy="${Y(b.y)}" r="${r}" style="fill:${fill};stroke:${now ? 'var(--accent)' : on ? 'none' : 'rgba(var(--ink),.28)'}"${on ? ' fill-opacity=".8"' : ''} stroke-width=".7"/>`;
+      if (now) s += `<circle cx="15" cy="${Y(b.y)}" r="${r + 2.6}" style="fill:none;stroke:var(--accent)" stroke-width="1.2"/>`;
+      s += `<circle cx="15" cy="${Y(b.y)}" r="${r}" fill="url(#bm)" opacity="${op}"${now || on ? '' : ' style="stroke:rgba(var(--ink),.35)" stroke-width=".5"'}/>`;
     }
   });
   return s + '</svg>';
@@ -124,6 +158,85 @@ function haptic(times = 1) {
   if (times > 1 && navigator.vibrate) { navigator.vibrate([15, 60, 15]); return; }
   hapticOnce();
   for (let i = 1; i < times; i++) setTimeout(hapticOnce, i * 110);
+}
+
+// ---------- 테마 (시스템 / 라이트 / 다크) ----------
+const mqDark = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
+function isDark() { return data.theme === 'dark' || (data.theme !== 'light' && !!(mqDark && mqDark.matches)); }
+function applyTheme() {
+  const r = document.documentElement;
+  if (data.theme === 'light' || data.theme === 'dark') r.dataset.theme = data.theme; else delete r.dataset.theme;
+  const c = isDark() ? '#15120f' : '#f3eee5';
+  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => { m.setAttribute('content', c); m.removeAttribute('media'); });
+}
+applyTheme();
+if (mqDark && mqDark.addEventListener) mqDark.addEventListener('change', () => { applyTheme(); if (!$('#modal').innerHTML) render(); });
+
+// ---------- 설치 소개 화면 (브라우저로 열었을 때) ----------
+const IS_STANDALONE = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+const IN_APP_BROWSER = /KAKAOTALK|NAVER\(inapp|Line\/|Instagram|FBAN|FBAV|DaumApps|everytimeApp|; wv\)/i.test(navigator.userAgent);
+let installEvt = null;
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; });
+window.addEventListener('appinstalled', () => { installEvt = null; toast('설치했습니다. 홈 화면의 「9일기도」를 열어 주세요.'); });
+function wantLanding() {
+  if (IS_STANDALONE) return false;
+  if (/[?&]landing\b/.test(location.search)) return true;
+  try { if (localStorage.getItem('novena.web') === '1') return false; } catch (e) { /* */ }
+  return location.protocol === 'https:';
+}
+let showLanding = wantLanding();
+function renderLanding(v) {
+  document.body.classList.add('landing');
+  const dk = isDark() ? '-dark' : '';
+  v.innerHTML = `<div class="land">
+    <img class="licon" src="icons/icon-192.png" alt="">
+    <h1>묵주의 9일기도</h1>
+    <p class="lsub">54일 동안 묵주기도를 날마다 이어 바치도록 돕는 앱입니다.</p>
+    <div class="lshots">${['1-list', '2-calendar', '3-rosary', '4-meditation'].map((n) => `<img src="shots/${n}${dk}.jpg" alt="">`).join('')}</div>
+    <ul class="lfeat">
+      <li><b>오늘 바칠 기도를 알아서</b>청원 27일·감사 27일과 그날의 신비를 순서대로 보여 줍니다.</li>
+      <li><b>달력으로 한눈에</b>기도한 날은 녹색, 빠진 날은 빨간색. 빠진 날은 나중에 보충할 수 있어요.</li>
+      <li><b>묵주와 함께</b>지금 몇 단 몇 번째 알인지 묵주에 표시됩니다.</li>
+      <li><b>내 휴대폰에만 저장</b>인터넷 없이도 쓰고, 기록은 어디에도 보내지 않습니다.</li>
+    </ul>
+    <button class="pill primary glass lbtn" id="lInstall">설치하기</button>
+    <button class="lweb" id="lWeb">설치하지 않고 브라우저에서 쓰기</button>
+    <p class="lfoot">기도문 출처: 『묵주기도로 드리는 9일기도』 ⓒ 아베마리아출판사(2003), 『가톨릭 기도서』 ⓒ 한국천주교중앙협의회<br>개인의 기도 생활을 돕기 위한 비영리 앱입니다.</p>
+  </div>`;
+  v.onclick = async (e) => {
+    if (e.target.closest('#lWeb')) {
+      try { localStorage.setItem('novena.web', '1'); } catch (err) { /* */ }
+      showLanding = false; document.body.classList.remove('landing'); render(); return;
+    }
+    if (!e.target.closest('#lInstall')) return;
+    if (installEvt) { // 안드로이드 크롬 등: 바로 설치 창
+      installEvt.prompt();
+      try { const r = await installEvt.userChoice; if (r.outcome === 'accepted') installEvt = null; } catch (err) { /* */ }
+      return;
+    }
+    installGuide();
+  };
+}
+const SHARE_ICON = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-5px"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>';
+function installGuide() {
+  let body;
+  if (IN_APP_BROWSER) {
+    body = `<p class="note" style="font-size:15px">카카오톡 같은 앱 안의 브라우저에서는 설치할 수 없습니다.</p>
+      <ol class="steps"><li>화면의 <b>⋯</b> 또는 <b>공유</b> 메뉴를 누르고</li><li><b>${IS_IOS ? 'Safari' : '다른 브라우저'}로 열기</b>를 누른 뒤</li><li>열린 화면에서 다시 <b>설치하기</b>를 눌러 주세요.</li></ol>`;
+  } else if (IS_IOS) {
+    body = `<ol class="steps">
+      <li>화면 아래(또는 위)의 <b>공유</b> 버튼 ${SHARE_ICON} 을 누릅니다.</li>
+      <li>목록을 올려 <b>홈 화면에 추가</b>를 누릅니다.</li>
+      <li>이름이 「9일기도」인지 보고 <b>추가</b>를 누릅니다.</li></ol>
+      <p class="note">아이폰은 웹 페이지가 직접 설치할 수 없어서 이렇게 추가합니다. 홈 화면의 아이콘으로 열면 앱처럼 전체 화면으로 열립니다.</p>`;
+  } else {
+    body = `<ol class="steps">
+      <li>브라우저 오른쪽 위 <b>⋮</b> 메뉴를 누릅니다.</li>
+      <li><b>앱 설치</b> 또는 <b>홈 화면에 추가</b>를 누릅니다.</li></ol>
+      <p class="note">메뉴에 보이지 않으면 이미 설치되어 있을 수 있습니다. 홈 화면에서 「9일기도」를 찾아보세요.</p>`;
+  }
+  const s = modal(`<h3>홈 화면에 설치하기</h3>${body}<div class="row"><button class="pill primary glass" id="gOk">확인</button></div>`);
+  $('#gOk', s).onclick = closeModal;
 }
 
 // ---------- 공통 UI ----------
@@ -173,6 +286,7 @@ if (NAV) {
 }
 
 function render() {
+  if (showLanding) return renderLanding($('#view'));
   syncHistory();
   const v = $('#view');
   v.className = '';
@@ -380,7 +494,7 @@ function renderHelp(v) {
   let h = `<button class="back glass" id="bBack"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg>설정</button>
     <h1 style="margin-top:14px">도움말</h1>`;
   HELP.forEach(([img, title, text], i) => {
-    h += `<div class="glass helpcard"><picture><source srcset="help/${img.replace('.jpg', '-dark.jpg')}" media="(prefers-color-scheme: dark)"><img src="help/${img}" alt="${esc(title)}" loading="lazy"></picture><div class="ht"><b>${i + 1}. ${esc(title)}</b><p>${esc(text)}</p></div></div>`;
+    h += `<div class="glass helpcard"><img src="help/${isDark() ? img.replace('.jpg', '-dark.jpg') : img}" alt="${esc(title)}" loading="lazy"><div class="ht"><b>${i + 1}. ${esc(title)}</b><p>${esc(text)}</p></div></div>`;
   });
   h += '<p class="note">설정에서 기록을 파일로 내보내 두면 휴대폰을 바꿔도 이어서 쓸 수 있습니다.</p>';
   v.innerHTML = h;
@@ -388,23 +502,15 @@ function renderHelp(v) {
 }
 
 // ---------- 설정 / 기도문 편집 / 백업 ----------
-function editText(key, label) {
-  const isFixed = true;
-  const s = modal(`<h3>${esc(label)}</h3><textarea id="fTxt" placeholder="기도문을 입력하거나 붙여 넣으세요">${esc(isFixed ? textOf(key) : (data.texts[key] || ''))}</textarea>
-    <div class="row">${isFixed ? '<button class="pill glass" id="fReset">기본값</button>' : ''}<button class="pill glass" id="fCancel">취소</button><button class="pill primary glass" id="fOk">저장</button></div>`);
-  $('#fCancel', s).onclick = closeModal;
-  if (isFixed) $('#fReset', s).onclick = () => { delete data.texts[key]; save(); closeModal(); render(); };
-  $('#fOk', s).onclick = () => {
-    const val = $('#fTxt', s).value.replace(/\s+$/, '');
-    if (!val || (isFixed && val === PRAYERS[key].text)) delete data.texts[key]; else data.texts[key] = val;
-    save(); closeModal(); render();
-  };
-}
 function renderSettings(v) {
   let h = `<button class="back glass" id="bBack"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg>목록</button>
     <h1 style="margin-top:14px">설정</h1>
     <div class="sect">사용법</div>
     <button class="item glass" id="bHelp">도움말<em>그림으로 보는 사용법</em></button>
+    <div class="sect">화면</div>
+    <div class="glass seg" id="theme">${[['system', '시스템'], ['light', '라이트'], ['dark', '다크']].map(([k, l]) => `<button data-theme="${k}" class="${(data.theme || 'system') === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <div class="sect">묵주</div>
+    <div class="glass mats" id="mats">${Object.entries(BEAD_MATS).map(([k, [l, hi, base, dark]]) => `<button data-mat="${k}" class="${(data.bead || 'basic') === k ? 'on' : ''}"><svg viewBox="0 0 30 30">${k === 'basic' ? '<circle cx="15" cy="15" r="10" style="fill:var(--accent)" fill-opacity=".85"/>' : `<defs>${beadGrad('sw-' + k, k)}</defs><circle cx="15" cy="15" r="10" fill="url(#sw-${k})"/>`}</svg><span>${l}</span></button>`).join('')}</div>
     <div class="sect">기도 화면</div>
     <button class="item glass" id="bHap">넘길 때 진동<em class="${data.haptics === false ? '' : 'ok'}">${data.haptics === false ? '끔' : '켬'}</em></button>
     <div class="sect">앱</div>
@@ -414,11 +520,8 @@ function renderSettings(v) {
     <button class="item glass" id="bImp">기록 가져오기<em>백업 파일 선택</em></button>
     <input type="file" id="fImp" accept="application/json,.json" hidden>
     <p class="note">기록은 이 휴대폰 안에만 저장됩니다. 가끔 내보내서 파일 앱, iCloud, 구글 드라이브 같은 곳에 보관하세요.</p>
-    <div class="sect">기도문</div>`;
-  for (const k of Object.keys(PRAYERS)) {
-    h += `<button class="item glass" data-k="${k}" data-l="${esc(PRAYERS[k].title)}">${esc(PRAYERS[k].title)}${data.texts[k] != null ? '<em class="ok">수정됨</em>' : ''}</button>`;
-  }
-  h += `<p class="note">기도문을 고쳐도 「기본값」으로 되돌릴 수 있습니다.</p>
+`;
+  h += `
     <div class="credits">
       <div class="sect" style="margin-left:0">기도문 출처 및 저작권</div>
       <p>청원·감사 기도, 각 단 묵상 기도, 꽃다발 봉헌, 신령성체의 기도, 마침 기도<br>『묵주기도로 드리는 9일기도』 ⓒ 아베마리아출판사 (2003)</p>
@@ -429,11 +532,12 @@ function renderSettings(v) {
   v.onclick = (e) => {
     if (e.target.closest('#bBack')) { ui.sub = null; return render(); }
     if (e.target.closest('#bHelp')) { ui.sub = 'help'; render(); v.scrollTop = 0; return; }
+    const tb = e.target.closest('[data-theme]'); if (tb) { data.theme = tb.dataset.theme === 'system' ? undefined : tb.dataset.theme; save(); applyTheme(); const y = v.scrollTop; render(); v.scrollTop = y; return; }
+    const mb = e.target.closest('[data-mat]'); if (mb) { data.bead = mb.dataset.mat === 'basic' ? undefined : mb.dataset.mat; save(); const y = v.scrollTop; render(); v.scrollTop = y; return; }
     if (e.target.closest('#bHap')) { data.haptics = data.haptics === false; save(); if (data.haptics) haptic(); const y = v.scrollTop; render(); v.scrollTop = y; return; }
     if (e.target.closest('#bUpd')) return checkUpdate(true);
     if (e.target.closest('#bExp')) return exportData();
     if (e.target.closest('#bImp')) return $('#fImp').click();
-    const b = e.target.closest('[data-k]'); if (b) editText(b.dataset.k, b.dataset.l);
   };
   $('#fImp').onchange = (e) => {
     const f = e.target.files[0]; if (!f) return;
@@ -441,13 +545,13 @@ function renderSettings(v) {
       const d = JSON.parse(txt);
       if (!d || !Array.isArray(d.intentions)) throw new Error('format');
       if (!confirm(`백업의 지향 ${d.intentions.length}개로 현재 기록을 바꿀까요?`)) return;
-      data = { intentions: d.intentions, texts: d.texts || {}, session: null, haptics: data.haptics, tapHintSeen: data.tapHintSeen }; save(); ui.sub = null; render(); toast('가져왔습니다');
+      data = { intentions: d.intentions, session: null, haptics: data.haptics, tapHintSeen: data.tapHintSeen, theme: data.theme, bead: data.bead }; save(); ui.sub = null; render(); toast('가져왔습니다');
     }).catch(() => toast('백업 파일을 읽지 못했습니다'));
   };
 }
 async function exportData() {
   const name = `novena-backup-${today()}.json`;
-  const json = JSON.stringify({ intentions: data.intentions, texts: data.texts, exported: new Date().toISOString() }, null, 2);
+  const json = JSON.stringify({ intentions: data.intentions, exported: new Date().toISOString() }, null, 2);
   try {
     const file = new File([json], name, { type: 'application/json' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file] }); return; }
