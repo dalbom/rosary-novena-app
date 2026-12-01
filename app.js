@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261201005744'; // build.sh 가 빌드 시각으로 바꿔 넣음
+const APP_VERSION = '20261201081207'; // build.sh 가 빌드 시각으로 바꿔 넣음
 const TOTAL = 54, HALF = 27, KEY = 'novena.v1';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -78,20 +78,92 @@ const BEADS = (() => {
   return { arr, h: y + 10 };
 })();
 // 십자가가 아래, 위로 올라가며 바친다 (y 좌표를 뒤집어 그림)
-// 묵주 재질: [이름, 밝은 빛, 본색, 그림자, 줄 색]
+// 묵주 재질: 알마다 [몸체 음영 + 결/무늬 + 투과광 + 반사 + 하이라이트]를 겹쳐 실제 재질처럼 그린다.
+// body: 몸체 방사 그라데이션 [밝은 쪽, 본색, 가장자리]
+// tex: 결·무늬(feTurbulence) { t:종류, f:주파수, o:옥타브, c:색, a:[기울기, 절편] }
+// glow: 빛이 알을 통과해 반대편이 밝아지는 투과광 색 (옥·장미석)
+// env: 금속의 주변 반사 띠 [하늘, 수평선, 땅]
+// spec: 하이라이트 [크기, 선명도(0~1), 불투명도]
+// link: 'cord'(끈) | 'chain'(사슬)
 const BEAD_MATS = {
-  basic:  ['기본', null, null, null, null],
-  wood:   ['나무', '#c99766', '#8a5a2e', '#4a2c12', '#7a5a3a'],
-  silver: ['은',   '#ffffff', '#c3c8cd', '#6d747b', '#a9afb5'],
-  gold:   ['금',   '#fff3c4', '#d6a73c', '#8a6414', '#c9a24a'],
-  jade:   ['옥',   '#c9eed9', '#5fa883', '#245f43', '#6e8f7c'],
-  pearl:  ['진주', '#ffffff', '#ece5d9', '#b5aa98', '#cfc6b8'],
-  rose:   ['장미석', '#fff0f2', '#e2aab4', '#a66f7a', '#c99aa2'],
-  onyx:   ['흑요석', '#8a8f99', '#33363d', '#0d0e11', '#55585f'],
+  basic:  { l: '기본' },
+  wood:   { l: '나무', body: ['#b98552', '#7c4f27', '#3d2410'], tex: { t: 'fractalNoise', f: '0.06 1.6', o: 2, c: '#2b170a', a: [2.6, -1.05] }, spec: [1.1, 0.1, 0.22], link: 'cord', lc: ['#6b4a2c', '#9a7650'], cross: ['#8a5a30', '#5e3a1b', '#a36d3d'] },
+  silver: { l: '은',   body: ['#f4f6f8', '#aab1b8', '#4d545b'], env: ['#ffffff', '#3c434a', '#dfe4e8'], spec: [0.55, 0.85, 1], link: 'chain', lc: ['#7c838a', '#e6e9ec'], cross: ['#eef1f3', '#7d858c', '#cfd4d8'] },
+  gold:   { l: '금',   body: ['#fff0b8', '#d4a238', '#6e4b0c'], env: ['#fff8d8', '#6b4810', '#f3cf70'], spec: [0.55, 0.85, 1], link: 'chain', lc: ['#8f6a1c', '#f3d27a'], cross: ['#fbe7a0', '#a77a1e', '#e8bf56'] },
+  jade:   { l: '옥',   body: ['#9fd8b6', '#3f8f66', '#143f2b'], tex: { t: 'fractalNoise', f: '0.55', o: 3, c: '#e9fff2', a: [2.2, -1.0] }, glow: '#b8f0cf', spec: [0.4, 0.9, 0.95], link: 'chain', lc: ['#7c838a', '#dfe3e6'], cross: ['#e9ecee', '#8a9198', '#c9ced2'] },
+  pearl:  { l: '진주', body: ['#ffffff', '#ebe4d8', '#a99d8b'], tex: { t: 'fractalNoise', f: '1.4', o: 2, c: '#ffffff', a: [1.2, -0.45] }, sheen: true, spec: [0.75, 0.35, 0.85], link: 'chain', lc: ['#a3a9ae', '#f0f2f3'], cross: ['#f1f3f4', '#959ca2', '#d4d8db'] },
+  rose:   { l: '장미석', body: ['#fbe1e6', '#d996a3', '#8c4f5c'], tex: { t: 'fractalNoise', f: '0.45', o: 3, c: '#fff6f8', a: [1.8, -0.75] }, glow: '#ffe6eb', spec: [0.4, 0.9, 0.95], link: 'chain', lc: ['#a3a9ae', '#f0f2f3'], cross: ['#eef0f2', '#8f969c', '#cdd2d6'] },
+  onyx:   { l: '흑요석', body: ['#4a4e57', '#1b1d22', '#050506'], env: ['#9aa0aa', '#000000', '#2a2d33'], spec: [0.38, 0.95, 1], link: 'chain', lc: ['#5a5f66', '#c9ced3'], cross: ['#3a3d44', '#0b0c0e', '#2a2c31'] },
 };
-function beadGrad(id, k) {
-  const [, hi, base, dark] = BEAD_MATS[k];
-  return `<radialGradient id="${id}" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="${hi}"/><stop offset=".45" stop-color="${base}"/><stop offset="1" stop-color="${dark}"/></radialGradient>`;
+// p: id 접두사 (한 문서에 여러 묵주 그림이 있어도 겹치지 않게)
+function matDefs(p, k, H) {
+  const m = BEAD_MATS[k], [s0, s1, s2] = m.body;
+  let d = `<radialGradient id="${p}b" cx="36%" cy="30%" r="78%"><stop offset="0" stop-color="${s0}"/><stop offset=".5" stop-color="${s1}"/><stop offset="1" stop-color="${s2}"/></radialGradient>`;
+  // 가장자리로 갈수록 어두워지는 테두리 그늘 (공 모양 입체감)
+  d += `<radialGradient id="${p}r" cx="50%" cy="50%" r="50%"><stop offset=".62" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="${m.env ? 0.35 : 0.3}"/></radialGradient>`;
+  if (m.env) { // 금속·유리: 위는 하늘, 가운데 어두운 수평선, 아래는 바닥 반사
+    const [a, b, c] = m.env;
+    d += `<linearGradient id="${p}e" x1="0" y1="0" x2=".25" y2="1"><stop offset="0" stop-color="${a}" stop-opacity=".7"/><stop offset=".35" stop-color="${a}" stop-opacity="0"/><stop offset=".55" stop-color="${b}" stop-opacity=".28"/><stop offset=".72" stop-color="${b}" stop-opacity="0"/><stop offset=".92" stop-color="${c}" stop-opacity=".45"/></linearGradient>`;
+  }
+  if (m.glow) d += `<radialGradient id="${p}g" cx="62%" cy="72%" r="48%"><stop offset="0" stop-color="${m.glow}" stop-opacity=".85"/><stop offset=".6" stop-color="${m.glow}" stop-opacity=".25"/><stop offset="1" stop-color="${m.glow}" stop-opacity="0"/></radialGradient>`;
+  if (m.sheen) d += `<linearGradient id="${p}i" x1="0" y1="0" x2="1" y2="1"><stop offset=".1" stop-color="#ffc8dc" stop-opacity=".35"/><stop offset=".35" stop-color="#fff" stop-opacity="0"/><stop offset=".55" stop-color="#bfe9e2" stop-opacity=".3"/><stop offset=".75" stop-color="#fff" stop-opacity="0"/><stop offset=".95" stop-color="#d6c8ff" stop-opacity=".35"/></linearGradient>`;
+  const [, sh, so] = m.spec;
+  d += `<radialGradient id="${p}s"><stop offset="0" stop-color="#fff" stop-opacity="${so}"/><stop offset="${(0.15 + sh * 0.6).toFixed(2)}" stop-color="#fff" stop-opacity="${(so * (0.4 + sh * 0.5)).toFixed(2)}"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>`;
+  const [c0, c1, c2] = m.cross;
+  d += `<linearGradient id="${p}c" x1="0" y1="0" x2="1" y2=".35"><stop offset="0" stop-color="${c0}"/><stop offset=".45" stop-color="${c1}"/><stop offset=".7" stop-color="${c2}"/><stop offset="1" stop-color="${c1}"/></linearGradient>`;
+  if (m.tex) {
+    const t = m.tex, rgb = t.c.match(/\w\w/g).map((h) => (parseInt(h, 16) / 255).toFixed(3));
+    d += `<filter id="${p}t" filterUnits="userSpaceOnUse" x="0" y="0" width="30" height="${H}"><feTurbulence type="${t.t}" baseFrequency="${t.f}" numOctaves="${t.o}" seed="${k.length * 7}"/><feColorMatrix type="matrix" values="0 0 0 0 ${rgb[0]}  0 0 0 0 ${rgb[1]}  0 0 0 0 ${rgb[2]}  ${t.a[0]} 0 0 0 ${t.a[1]}"/></filter>`;
+  }
+  return d;
+}
+// 알 하나 (몸체·투과광·반사·테두리·하이라이트). 결 무늬는 묶음 전체에 한 번에 입힌다.
+function beadBody(p, m, cx, cy, r) {
+  const [sz] = m.spec;
+  let s = `<circle cx="${cx}" cy="${cy + r * 0.18}" r="${r * 1.02}" fill="#000" opacity=".18"/>`; // 바닥 그림자
+  s += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#${p}b)"/>`;
+  return s;
+}
+function beadTop(p, m, cx, cy, r) {
+  const [sz] = m.spec;
+  let s = '';
+  if (m.glow) s += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#${p}g)"/>`;
+  if (m.sheen) s += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#${p}i)"/>`;
+  if (m.env) s += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#${p}e)"/>`;
+  s += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#${p}r)"/>`;
+  const hx = cx - r * 0.36, hy = cy - r * 0.4;
+  s += `<ellipse cx="${hx}" cy="${hy}" rx="${r * 0.42 * sz}" ry="${r * 0.3 * sz}" transform="rotate(-35 ${hx} ${hy})" fill="url(#${p}s)"/>`;
+  if (m.glow || m.env) s += `<circle cx="${cx + r * 0.42}" cy="${cy + r * 0.5}" r="${r * 0.12}" fill="#fff" opacity="${m.env ? 0.35 : 0.5}"/>`; // 반대편 작은 반사점
+  return s;
+}
+// 여러 알과 십자가를 같은 재질로 그린다. items: [{c:[cx,cy,r]} | {x:path}]
+function matGroup(p, k, items, H) {
+  const m = BEAD_MATS[k];
+  let s = '', clip = '';
+  items.forEach((it) => {
+    if (it.x) { s += `<path d="${it.x}" fill="#000" opacity=".18" transform="translate(0 .7)"/><path d="${it.x}" fill="url(#${p}c)" stroke="${m.body[2]}" stroke-width=".35" stroke-opacity=".7"/>`; if (k === 'wood') clip += `<path d="${it.x}"/>`; }
+    else { s += beadBody(p, m, ...it.c); clip += `<circle cx="${it.c[0]}" cy="${it.c[1]}" r="${it.c[2]}"/>`; }
+  });
+  if (m.tex && clip) {
+    const cid = p + 'k' + (matGroup.n = (matGroup.n || 0) + 1);
+    s += `<clipPath id="${cid}">${clip}</clipPath><rect x="0" y="0" width="30" height="${H}" filter="url(#${p}t)" clip-path="url(#${cid})"/>`;
+  }
+  items.forEach((it) => {
+    if (it.x) s += `<path d="${it.hl}" stroke="#fff" stroke-opacity="${m.env ? 0.6 : 0.3}" stroke-width=".45" stroke-linecap="round" fill="none"/>`;
+    else s += beadTop(p, m, ...it.c);
+  });
+  return s;
+}
+function crossPath(H, now) {
+  const w = now ? 2 : 1.7, top = H - 27, bot = H - 3, ay = H - 20, l = 8, r = 22;
+  const x = `M${15 - w} ${top + 0.6}q0 -.6 .6 -.6h${2 * w - 1.2}q.6 0 .6 .6V${ay - w}H${r - 0.6}q.6 0 .6 .6v${2 * w - 1.2}q0 .6 -.6 .6H${15 + w}V${bot - 0.6}q0 .6 -.6 .6h${-(2 * w - 1.2)}q-.6 0 -.6 -.6V${ay + w}H${l + 0.6}q-.6 0 -.6 -.6v${-(2 * w - 1.2)}q0 -.6 .6 -.6H${15 - w}Z`;
+  const hl = `M${15 - w + 0.6} ${top + 0.8}V${ay - w - 0.2}M${l + 0.8} ${ay - w + 0.6}H${15 - w - 0.2}`;
+  return { x, hl };
+}
+function swatchSvg(k) {
+  if (k === 'basic') return '<svg viewBox="0 0 30 30"><circle cx="15" cy="15" r="10" style="fill:var(--accent)" fill-opacity=".85"/></svg>';
+  const p = 'sw' + k;
+  return `<svg viewBox="0 0 30 30"><defs>${matDefs(p, k, 30)}</defs>${matGroup(p, k, [{ c: [15, 14.5, 10.5] }], 30)}</svg>`;
 }
 function beadsSvg(cur) {
   const H = BEADS.h, Y = (y) => H - y;
@@ -112,20 +184,22 @@ function beadsSvg(cur) {
     return s + '</svg>';
   }
   // 재질 묵주: 바친 알·지금 알은 선명하게, 남은 알은 흐리게
-  const [, hi, base, dark, cord] = BEAD_MATS[mat];
-  let s = `<svg viewBox="0 0 30 ${BEADS.h}" preserveAspectRatio="xMidYMid meet"><defs>${beadGrad('bm', mat)}</defs>
-    <line x1="15" y1="10" x2="15" y2="${BEADS.h - 26}" stroke="${cord}" stroke-opacity=".7" stroke-width="1"/>`;
+  const m = BEAD_MATS[mat], p = 'bm';
+  let s = `<svg viewBox="0 0 30 ${H}" preserveAspectRatio="xMidYMid meet"><defs>${matDefs(p, mat, H)}</defs>`;
+  // 알 사이 연결: 나무는 꼰 끈, 나머지는 금속 사슬
+  const y1 = 10, y2 = H - 26;
+  if (m.link === 'cord') s += `<line x1="15" y1="${y1}" x2="15" y2="${y2}" stroke="${m.lc[0]}" stroke-width="1.1"/><line x1="15" y1="${y1}" x2="15" y2="${y2}" stroke="${m.lc[1]}" stroke-width="1.1" stroke-dasharray=".5 .7" stroke-opacity=".8"/>`;
+  else s += `<line x1="15" y1="${y1}" x2="15" y2="${y2}" stroke="${m.lc[0]}" stroke-width="1" stroke-dasharray="1.1 .45"/><line x1="15" y1="${y1}" x2="15" y2="${y2}" stroke="${m.lc[1]}" stroke-width=".35" stroke-dasharray="1.1 .45" stroke-opacity=".9"/>`;
+  const done = [], rest = [];
+  let ring = '';
   BEADS.arr.forEach((b, i) => {
-    const on = i < cur, now = i === cur, op = now || on ? 1 : 0.38;
-    if (b.t === 'x') {
-      s += `<g opacity="${op}"><path d="M15 ${H - 27}v24M8 ${H - 20}h14" stroke="${dark}" stroke-width="${now ? 4.4 : 3.8}" stroke-linecap="round"/><path d="M15 ${H - 27}v24M8 ${H - 20}h14" stroke="${base}" stroke-width="${now ? 2.6 : 2.2}" stroke-linecap="round"/></g>`;
-    } else {
-      const r = (b.t === 'L' ? 5.6 : 3.4) + (now ? 1.2 : 0);
-      if (now) s += `<circle cx="15" cy="${Y(b.y)}" r="${r + 2.6}" style="fill:none;stroke:var(--accent)" stroke-width="1.2"/>`;
-      s += `<circle cx="15" cy="${Y(b.y)}" r="${r}" fill="url(#bm)" opacity="${op}"${now || on ? '' : ' style="stroke:rgba(var(--ink),.35)" stroke-width=".5"'}/>`;
-    }
+    const now = i === cur, it = b.t === 'x' ? crossPath(H, now) : { c: [15, Y(b.y), (b.t === 'L' ? 5.6 : 3.4) + (now ? 1.2 : 0)] };
+    (i <= cur ? done : rest).push(it);
+    if (now && it.c) ring = `<circle cx="15" cy="${it.c[1]}" r="${it.c[2] + 2.6}" style="fill:none;stroke:var(--accent)" stroke-width="1.2"/>`;
   });
-  return s + '</svg>';
+  if (rest.length) s += `<g opacity=".4">${matGroup(p, mat, rest, H)}</g>`;
+  if (done.length) s += matGroup(p, mat, done, H);
+  return s + ring + '</svg>';
 }
 
 // ---------- 누른 위치 ----------
@@ -510,7 +584,7 @@ function renderSettings(v) {
     <div class="sect">화면</div>
     <div class="glass seg" id="theme">${[['system', '시스템'], ['light', '라이트'], ['dark', '다크']].map(([k, l]) => `<button data-theme="${k}" class="${(data.theme || 'system') === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div class="sect">묵주</div>
-    <div class="glass mats" id="mats">${Object.entries(BEAD_MATS).map(([k, [l, hi, base, dark]]) => `<button data-mat="${k}" class="${(data.bead || 'basic') === k ? 'on' : ''}"><svg viewBox="0 0 30 30">${k === 'basic' ? '<circle cx="15" cy="15" r="10" style="fill:var(--accent)" fill-opacity=".85"/>' : `<defs>${beadGrad('sw-' + k, k)}</defs><circle cx="15" cy="15" r="10" fill="url(#sw-${k})"/>`}</svg><span>${l}</span></button>`).join('')}</div>
+    <div class="glass mats" id="mats">${Object.entries(BEAD_MATS).map(([k, m]) => `<button data-mat="${k}" class="${(data.bead || 'basic') === k ? 'on' : ''}">${swatchSvg(k)}<span>${m.l}</span></button>`).join('')}</div>
     <div class="sect">기도 화면</div>
     <button class="item glass" id="bHap">넘길 때 진동<em class="${data.haptics === false ? '' : 'ok'}">${data.haptics === false ? '끔' : '켬'}</em></button>
     <div class="sect">앱</div>
