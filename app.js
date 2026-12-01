@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261201081207'; // build.sh 가 빌드 시각으로 바꿔 넣음
+const APP_VERSION = '20261201174706'; // build.sh 가 빌드 시각으로 바꿔 넣음
 const TOTAL = 54, HALF = 27, KEY = 'novena.v1';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -186,10 +186,6 @@ function beadsSvg(cur) {
   // 재질 묵주: 바친 알·지금 알은 선명하게, 남은 알은 흐리게
   const m = BEAD_MATS[mat], p = 'bm';
   let s = `<svg viewBox="0 0 30 ${H}" preserveAspectRatio="xMidYMid meet"><defs>${matDefs(p, mat, H)}</defs>`;
-  // 알 사이 연결: 나무는 꼰 끈, 나머지는 금속 사슬
-  const y1 = 10, y2 = H - 26;
-  if (m.link === 'cord') s += `<line x1="15" y1="${y1}" x2="15" y2="${y2}" stroke="${m.lc[0]}" stroke-width="1.1"/><line x1="15" y1="${y1}" x2="15" y2="${y2}" stroke="${m.lc[1]}" stroke-width="1.1" stroke-dasharray=".5 .7" stroke-opacity=".8"/>`;
-  else s += `<line x1="15" y1="${y1}" x2="15" y2="${y2}" stroke="${m.lc[0]}" stroke-width="1" stroke-dasharray="1.1 .45"/><line x1="15" y1="${y1}" x2="15" y2="${y2}" stroke="${m.lc[1]}" stroke-width=".35" stroke-dasharray="1.1 .45" stroke-opacity=".9"/>`;
   const done = [], rest = [];
   let ring = '';
   BEADS.arr.forEach((b, i) => {
@@ -197,6 +193,13 @@ function beadsSvg(cur) {
     (i <= cur ? done : rest).push(it);
     if (now && it.c) ring = `<circle cx="15" cy="${it.c[1]}" r="${it.c[2] + 2.6}" style="fill:none;stroke:var(--accent)" stroke-width="1.2"/>`;
   });
+  // 알 사이 연결: 나무는 꼰 끈, 나머지는 금속 사슬. 흐린(남은) 알 뒤로 줄이 비치지 않게 알 자리를 가린다.
+  const y1 = 10, y2 = H - 26;
+  const hole = [...done, ...rest].map((it) => it.c ? `<circle cx="${it.c[0]}" cy="${it.c[1]}" r="${it.c[2]}"/>` : `<path d="${it.x}"/>`).join('');
+  s += `<mask id="${p}m" maskUnits="userSpaceOnUse" x="0" y="0" width="30" height="${H}"><rect width="30" height="${H}" fill="#fff"/><g fill="#000">${hole}</g></mask><g mask="url(#${p}m)">`;
+  if (m.link === 'cord') s += `<line x1="15" y1="${y1}" x2="15" y2="${y2}" stroke="${m.lc[0]}" stroke-width="1.1"/><line x1="15" y1="${y1}" x2="15" y2="${y2}" stroke="${m.lc[1]}" stroke-width="1.1" stroke-dasharray=".5 .7" stroke-opacity=".8"/>`;
+  else s += `<line x1="15" y1="${y1}" x2="15" y2="${y2}" stroke="${m.lc[0]}" stroke-width="1" stroke-dasharray="1.1 .45"/><line x1="15" y1="${y1}" x2="15" y2="${y2}" stroke="${m.lc[1]}" stroke-width=".35" stroke-dasharray="1.1 .45" stroke-opacity=".9"/>`;
+  s += '</g>';
   if (rest.length) s += `<g opacity=".4">${matGroup(p, mat, rest, H)}</g>`;
   if (done.length) s += matGroup(p, mat, done, H);
   return s + ring + '</svg>';
