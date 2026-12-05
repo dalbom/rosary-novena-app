@@ -229,3 +229,10 @@ body.landing #view { padding-bottom: calc(var(--sab) + 28px); }
 .lfoot { margin: 22px 8px 0; font-size: 11.5px; line-height: 1.6; color: var(--sub); word-break: keep-all; }
 .steps { margin: 4px 0 12px; padding-left: 22px; text-align: left; }
 .steps li { font-size: 15.5px; line-height: 1.7; margin-bottom: 8px; word-break: keep-all; }
+
+/* 선창 ○ = 흰 원, 응답 ● = 검은 원 (테마와 무관) */
+.mk { display: inline-block; width: .78em; height: .78em; border-radius: 50%; vertical-align: -.06em; margin-right: .32em; box-sizing: border-box; }
+.mk.lead { background: #fff; border: 1.5px solid #1a1714; }
+.mk.resp { background: #1a1714; border: 1.5px solid #1a1714; }
+:root[data-theme="dark"] .mk.resp { border-color: rgba(255,255,255,.55); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .mk.resp { border-color: rgba(255,255,255,.55); } }

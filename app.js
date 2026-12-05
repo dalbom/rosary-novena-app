@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261203234032'; // build.sh 가 빌드 시각으로 바꿔 넣음
+const APP_VERSION = '20261206005246'; // build.sh 가 빌드 시각으로 바꿔 넣음
 const TOTAL = 54, HALF = 27, KEY = 'novena.v1';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -204,6 +204,9 @@ function beadsSvg(cur) {
   if (done.length) s += matGroup(p, mat, done, H);
   return s + ring + '</svg>';
 }
+
+// 선창(○)은 흰 원, 응답(●)은 검은 원: 다크 모드에서도 색이 뒤집히지 않게 글자 대신 그려 넣는다
+const mark = (l) => l.replace(/^(\s*)([○●])\s?/, (_, sp, c) => `${sp}<i class="mk ${c === '○' ? 'lead' : 'resp'}" aria-label="${c === '○' ? '선창' : '응답'}"></i>`);
 
 // ---------- 누른 위치 ----------
 // 아이폰에서 투명 스위치를 누르면 click 이벤트 좌표가 실제 손가락 위치가 아니게 올 수 있어,
@@ -512,7 +515,7 @@ function renderSession(v, s) {
   let lastBead = 0; steps.forEach((x, i) => { if (x.bead != null) lastBead = i; });
   const showBeads = s.step >= firstBead && s.step <= lastBead;
   const raw = (st.key ? textOf(st.key) : st.text);
-  const body = `<p class="${st.mystery ? 'mys' : ''}">${raw.split('\n').map((l) => /^\(.*\)$/.test(l.trim()) ? `<span class="paren">${esc(l)}</span>` : esc(l)).join('\n')}</p>`;
+  const body = `<p class="${st.mystery ? 'mys' : ''}">${raw.split('\n').map((l) => /^\(.*\)$/.test(l.trim()) ? `<span class="paren">${esc(l)}</span>` : mark(esc(l))).join('\n')}</p>`;
   let dots = '';
   if (st.count) { dots = '<div class="dots">'; for (let i = 1; i <= st.count[1]; i++) dots += `<i class="${i < st.count[0] ? 'on' : i === st.count[0] ? 'cur' : ''}"></i>`; dots += '</div>'; }
   const back = s.date !== today() ? ` · ${fmt(s.date)} 보충` : '';
