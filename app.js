@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261213001026'; // build.sh 가 빌드 시각으로 바꿔 넣음
+const APP_VERSION = '20261213001154'; // build.sh 가 빌드 시각으로 바꿔 넣음
 const TOTAL = 54, HALF = 27, KEY = 'novena.v1';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -744,6 +744,7 @@ function renderSettings(v) {
       <div class="sect" style="margin-left:0">기도문 출처 및 저작권</div>
       <p>청원·감사 기도, 각 단 묵상 기도, 꽃다발 봉헌, 신령성체의 기도, 마침 기도<br>『묵주기도로 드리는 9일기도』 ⓒ 아베마리아출판사 (2003)</p>
       <p>사도신경, 주님의 기도, 성모송, 영광송, 구원의 기도, 성모찬송<br>『가톨릭 기도서』 ⓒ 한국천주교중앙협의회</p>
+      <p>글꼴: Pretendard, Noto Sans KR, Noto Serif KR, 나눔명조, 고운바탕 — SIL Open Font License 1.1</p>
       <p>이 앱은 개인의 기도 생활을 돕기 위해 만든 비영리 앱입니다. 광고·유료 기능이 없으며 수익을 얻지 않습니다. 기도문의 저작권은 각 저작권자에게 있습니다.</p>
     </div>`;
   v.innerHTML = h;
