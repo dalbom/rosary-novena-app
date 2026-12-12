@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261206005246'; // build.sh 가 빌드 시각으로 바꿔 넣음
+const APP_VERSION = '20261213001026'; // build.sh 가 빌드 시각으로 바꿔 넣음
 const TOTAL = 54, HALF = 27, KEY = 'novena.v1';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -67,6 +67,40 @@ function buildSteps(n) {
   fixed('sign', { kicker: '마침' });
   return S;
 }
+
+// 일반 묵주기도 (9일기도의 청원·감사·묵상·꽃다발 없이, 『가톨릭 기도서』 순서)
+function buildFreeSteps(m) {
+  const S = [];
+  const fixed = (k, extra) => S.push(Object.assign({ key: k, title: PRAYERS[k].title }, extra));
+  fixed('sign', { kicker: '시작' });
+  fixed('creed', { bead: 0, kicker: '시작' });
+  fixed('our', { bead: 1, kicker: '시작' });
+  for (let i = 0; i < 3; i++) fixed('hail', { bead: 2 + i, count: [i + 1, 3], kicker: '시작' });
+  fixed('glory', { bead: 4, kicker: '시작' });
+  fixed('fatima', { bead: 4, kicker: '시작' });
+  for (let d = 0; d < 5; d++) {
+    const base = 5 + d * 11, kicker = `${m.name} ${d + 1}단`;
+    S.push({ title: `${d + 1}단`, text: m.items[d], bead: base, kicker: m.name, mystery: true });
+    fixed('our', { bead: base, kicker });
+    for (let i = 0; i < 10; i++) fixed('hail', { bead: base + 1 + i, count: [i + 1, 10], kicker });
+    fixed('glory', { bead: base + 10, kicker });
+    fixed('fatima', { bead: base + 10, kicker, endDecade: d });
+  }
+  fixed('salve', { kicker: '마침' });
+  fixed('salvePray', { kicker: '마침' });
+  fixed('sign', { kicker: '마침' });
+  return S;
+}
+// 요일별 신비 (월·토 환희, 화·금 고통, 수·일 영광, 목 빛)
+const WEEK_MYS = ['glory', 'joy', 'sorrow', 'glory', 'light', 'sorrow', 'joy'];
+const MYS_DAYS = { joy: '월·토', light: '목', sorrow: '화·금', glory: '수·일' };
+const MYS_ICON = {
+  joy: '<path d="M12 2.8l1.9 6.1 6.3-.1-5.1 3.7 2 6.1L12 14.8l-5.1 3.8 2-6.1-5.1-3.7 6.3.1z"/>',
+  light: '<circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/>',
+  sorrow: '<path d="M12 20.5s-7.6-4.6-7.6-10.1a4.2 4.2 0 0 1 7.6-2.5 4.2 4.2 0 0 1 7.6 2.5c0 5.5-7.6 10.1-7.6 10.1z"/><path d="M4.2 3.8l9.4 9.4M3.2 6.6l2.8-2.8"/>',
+  glory: '<path d="M4 18.5h16M4.6 15.8L3.4 7.6l4.8 3.6L12 4.4l3.8 6.8 4.8-3.6-1.2 8.2z"/>',
+};
+const mysById = (id) => MYSTERIES.find((m) => m.id === id) || MYSTERIES[0];
 
 // 일자형 5단 묵주 (십자가 → 1 → 3 → [1+10]×5)
 const BEADS = (() => {
@@ -252,6 +286,30 @@ function applyTheme() {
 applyTheme();
 if (mqDark && mqDark.addEventListener) mqDark.addEventListener('change', () => { applyTheme(); if (!$('#modal').innerHTML) render(); });
 
+// ---------- 글꼴 / 글자 크기 ----------
+const FONTS = [
+  ['system', '기본', '휴대폰 기본 글꼴'],
+  ['pretendard', '프리텐다드', '깔끔한 고딕'],
+  ['notosans', '본고딕', 'Noto Sans KR'],
+  ['notoserif', '본명조', 'Noto Serif KR'],
+  ['nanummyeongjo', '나눔명조', '네이버 나눔글꼴'],
+  ['gowunbatang', '고운바탕', '부드러운 바탕체'],
+];
+const SYS_FONT = '-apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif';
+const fontStack = (k) => (k && k !== 'system' ? `'F-${k}', ${SYS_FONT}` : SYS_FONT);
+const FONT_SIZES = [['s', '작게', 0.88], ['m', '중간', 1], ['l', '크게', 1.16], ['xl', '아주 크게', 1.34]];
+(function addFontFaces() {
+  // 글꼴 파일은 고른 글꼴만 내려받는다 (font-face는 실제로 쓰일 때만 받음)
+  const css = FONTS.filter(([k]) => k !== 'system').map(([k]) => [400, 700].map((w) => `@font-face{font-family:'F-${k}';src:url(fonts/${k}-${w}.woff2) format('woff2');font-weight:${w === 400 ? '100 549' : '550 900'};font-display:swap}`).join('')).join('');
+  const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+})();
+function applyFont() {
+  const r = document.documentElement;
+  r.style.setProperty('--font', fontStack(data.font));
+  r.style.setProperty('--ps', (FONT_SIZES.find(([k]) => k === (data.fsz || 'm')) || FONT_SIZES[1])[2]);
+}
+applyFont();
+
 // ---------- 설치 소개 화면 (브라우저로 열었을 때) ----------
 const IS_STANDALONE = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
 const IN_APP_BROWSER = /KAKAOTALK|NAVER\(inapp|Line\/|Instagram|FBAN|FBAV|DaumApps|everytimeApp|; wv\)/i.test(navigator.userAgent);
@@ -277,6 +335,7 @@ function renderLanding(v) {
       <li><b>오늘 바칠 기도를 알아서</b>청원 27일·감사 27일과 그날의 신비를 순서대로 보여 줍니다.</li>
       <li><b>달력으로 한눈에</b>기도한 날은 녹색, 빠진 날은 빨간색. 빠진 날은 나중에 보충할 수 있어요.</li>
       <li><b>묵주와 함께</b>지금 몇 단 몇 번째 알인지 묵주에 표시됩니다.</li>
+      <li><b>언제든 묵주기도</b>9일기도와 따로 평범한 묵주기도를 바치고, 바친 단 수를 셉니다.</li>
       <li><b>내 휴대폰에만 저장</b>인터넷 없이도 쓰고, 기록은 어디에도 보내지 않습니다.</li>
     </ul>
     <button class="pill primary glass lbtn" id="lInstall">설치하기</button>
@@ -372,6 +431,7 @@ function render() {
   v.className = '';
   document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('on', b.dataset.tab === ui.tab));
   if (ui.tab === 'pray') return renderPray(v);
+  if (ui.tab === 'free') return renderFree(v);
   setAccent();
   if (ui.sub === 'settings') return renderSettings(v);
   if (ui.sub === 'help') return renderHelp(v);
@@ -381,6 +441,7 @@ function render() {
 $('#tabbar').addEventListener('click', (e) => {
   const b = e.target.closest('.tab'); if (!b) return;
   if (b.dataset.tab === ui.tab && ui.tab === 'list') { ui.detail = null; ui.sub = null; }
+  if (b.dataset.tab !== ui.tab && (b.dataset.tab === 'free' || ui.tab === 'free')) ui.sub = null; // 탭마다 하위 화면은 따로
   ui.tab = b.dataset.tab; render();
 });
 
@@ -482,7 +543,7 @@ function renderPray(v) {
   const t = today(), act = data.intentions.filter(isActiveToday);
   const todo = act.filter((it) => !(it.done && it.done[t]));
   if (todo.length === 1 && act.length === 1) return startPrayer(todo[0].id, t);
-  let h = '<h1>기도하기</h1>';
+  let h = '<h1>9일기도</h1>';
   if (!act.length) {
     h += `<div class="glass empty"><span class="big">✝</span>${data.intentions.length ? '오늘 바칠 기도가 없습니다.' : '먼저 지향 목록에서 지향을 추가하세요.'}<br><button class="pill primary glass" data-go="list">지향 목록으로</button></div>`;
   } else if (!todo.length) {
@@ -506,28 +567,43 @@ function renderPray(v) {
 }
 
 function renderSession(v, s) {
-  const it = findI(s.iid), n = dayNo(it, s.date), di = dayInfo(n), steps = buildSteps(n);
-  s.step = Math.max(0, Math.min(s.step, steps.length - 1));
-  const st = steps[s.step];
-  setAccent(di.mystery);
+  const it = findI(s.iid), n = dayNo(it, s.date), di = dayInfo(n);
+  const back = s.date !== today() ? ` · ${fmt(s.date)} 보충` : '';
+  renderPrayer(v, {
+    title: it.title, sub: `${di.phase.name} ${di.phaseDay}일째 (${n}/${TOTAL}) · ${di.mystery.name}${back}`,
+    steps: buildSteps(n), mystery: di.mystery, get: () => s.step, set: (i) => { s.step = i; save(); },
+    close: () => { data.session = null; save(); ui.tab = 'list'; ui.detail = it.id; render(); },
+    finish: () => {
+      it.done = it.done || {}; it.done[s.date] = true; data.session = null; save();
+      ui.tab = 'list'; ui.detail = it.id; ui.sub = null; ui.flash = s.date; ui.replaceNav = true; render();
+      toast(doneCount(it) >= TOTAL ? '54일 기도를 모두 마쳤습니다 ✝' : '기도를 마쳤습니다');
+    },
+  });
+}
+
+// 기도 화면 (9일기도·묵주기도 공통). o: { title, sub, steps, mystery, get, set, close, finish, advance(이전 단계) }
+function renderPrayer(v, o) {
+  const steps = o.steps;
+  let cur = Math.max(0, Math.min(o.get(), steps.length - 1));
+  const st = steps[cur];
+  setAccent(o.mystery);
   v.className = 'pray';
   const firstBead = steps.findIndex((x) => x.bead != null);
   let lastBead = 0; steps.forEach((x, i) => { if (x.bead != null) lastBead = i; });
-  const showBeads = s.step >= firstBead && s.step <= lastBead;
+  const showBeads = cur >= firstBead && cur <= lastBead;
   const raw = (st.key ? textOf(st.key) : st.text);
   const body = `<p class="${st.mystery ? 'mys' : ''}">${raw.split('\n').map((l) => /^\(.*\)$/.test(l.trim()) ? `<span class="paren">${esc(l)}</span>` : mark(esc(l))).join('\n')}</p>`;
   let dots = '';
   if (st.count) { dots = '<div class="dots">'; for (let i = 1; i <= st.count[1]; i++) dots += `<i class="${i < st.count[0] ? 'on' : i === st.count[0] ? 'cur' : ''}"></i>`; dots += '</div>'; }
-  const back = s.date !== today() ? ` · ${fmt(s.date)} 보충` : '';
   v.innerHTML = `<div class="pcard glass" id="pcard">
-    <div class="ptop"><div><div class="t">${esc(it.title)}</div><div class="s">${di.phase.name} ${di.phaseDay}일째 (${n}/${TOTAL}) · ${di.mystery.name}${back}</div></div>
+    <div class="ptop"><div><div class="t">${esc(o.title)}</div><div class="s">${o.sub}</div></div>
       <button class="iconbtn" id="pClose" aria-label="닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-    <div class="pprog"><b style="width:${((s.step + 1) / steps.length) * 100}%"></b></div>
+    <div class="pprog"><b style="width:${((cur + 1) / steps.length) * 100}%"></b></div>
     <div class="pbody"><div class="ptext"><div class="inner">
-      <div class="kicker">${esc(st.kicker || di.mystery.name)}</div>
+      <div class="kicker">${esc(st.kicker || o.mystery.name)}</div>
       <h2>${esc(st.title)}${st.count ? `<small>${st.count[0]} / ${st.count[1]}</small>` : ''}</h2>${dots}${body}
     </div></div>${showBeads ? `<div class="beads">${beadsSvg(st.bead != null ? st.bead : -1)}</div>` : ''}</div>
-    <div class="phint"><span>‹ 이전</span><span>${s.step === steps.length - 1 ? '터치하여 마침 ✓' : '다음 ›'}</span></div></div>`;
+    <div class="phint"><span>‹ 이전</span><span>${cur === steps.length - 1 ? '터치하여 마침 ✓' : '다음 ›'}</span></div></div>`;
   // 아이폰 햅틱: iOS 26.5부터 코드로 누른 스위치는 햅틱이 나지 않으므로,
   // 누르는 영역 위에 투명한 <input type=checkbox switch>를 깔아 손가락이 스위치를 직접 누르게 한다.
   if (IS_IOS && data.haptics !== false) {
@@ -541,25 +617,82 @@ function renderSession(v, s) {
   if (!data.tapHintSeen) {
     const card = $('#pcard'), r = card.getBoundingClientRect();
     const cut = Math.max(40, window.innerWidth * 0.3 - r.left);
-    const o = document.createElement('div');
-    o.className = 'taphint';
-    o.innerHTML = `<div class="tz l" style="width:${cut}px"><b>‹ 이전</b><span>왼쪽 누르기</span></div>
+    const ov = document.createElement('div');
+    ov.className = 'taphint';
+    ov.innerHTML = `<div class="tz l" style="width:${cut}px"><b>‹ 이전</b><span>왼쪽 누르기</span></div>
       <div class="tz r" style="left:${cut}px"><b>다음 ›</b><span>가운데·오른쪽 누르기</span></div>
       <div class="tmsg"><p>화면을 눌러 기도를 넘깁니다.<br>사용법은 설정 → 도움말에서 다시 볼 수 있어요.</p><button>알겠어요</button></div>`;
-    o.addEventListener('click', (e) => { e.stopPropagation(); data.tapHintSeen = true; save(); o.remove(); });
-    card.appendChild(o);
+    ov.addEventListener('click', (e) => { e.stopPropagation(); data.tapHintSeen = true; save(); ov.remove(); });
+    card.appendChild(ov);
   }
   v.onclick = (e) => {
     if (e.target.closest('.taphint')) return;
-    if (e.target.closest('#pClose')) { data.session = null; save(); ui.tab = 'list'; ui.detail = it.id; return render(); }
+    if (e.target.closest('#pClose')) return o.close();
     if (!e.target.closest('#pcard')) return;
-    if (tapX(e) < window.innerWidth * 0.3) { if (s.step > 0) { haptic(); s.step--; save(); render(); } return; }
-    if (s.step < steps.length - 1) { haptic(); s.step++; save(); return render(); }
+    if (tapX(e) < window.innerWidth * 0.3) { if (cur > 0) { haptic(); o.set(cur - 1); render(); } return; }
+    if (cur < steps.length - 1) { haptic(); if (o.advance) o.advance(cur); o.set(cur + 1); return render(); }
     haptic(2);
-    it.done = it.done || {}; it.done[s.date] = true; data.session = null; save();
-    ui.tab = 'list'; ui.detail = it.id; ui.sub = null; ui.flash = s.date; ui.replaceNav = true; render();
-    toast(doneCount(it) >= TOTAL ? '54일 기도를 모두 마쳤습니다 ✝' : '기도를 마쳤습니다');
+    if (o.advance) o.advance(cur);
+    o.finish();
   };
+}
+
+// ---------- 묵주기도 (9일기도와 별개로 언제든 바치는 묵주기도, 단 수 세기) ----------
+function freeData() { return (data.free = data.free || { count: 0, intent: '', mys: null, session: null }); }
+function startFree(mysId) {
+  const f = freeData();
+  f.session = { mys: mysId, step: 0, counted: [] }; save(); render();
+}
+function renderFree(v) {
+  const f = freeData();
+  if (ui.sub === 'run' && f.session) return renderFreeSession(v, f);
+  setAccent();
+  const todayMys = WEEK_MYS[new Date().getDay()], sel = f.mys || todayMys;
+  const rosaries = Math.floor(f.count / 5), rest = f.count % 5;
+  let h = `<div class="head"><h1>묵주기도</h1></div>
+    <div class="glass counter"><div><div class="cl">바친 단 수</div><div class="cn">${f.count}<small>단</small></div>
+      <div class="cs">${!f.count ? '한 단을 마칠 때마다 하나씩 셉니다' : rosaries ? `묵주기도 ${rosaries}번${rest ? ` + ${rest}단` : ''}` : '다섯 단이면 묵주기도 한 번'}</div></div>
+      <button class="pill glass" id="fReset"${f.count ? '' : ' disabled style="opacity:.4"'}>초기화</button></div>
+    <div class="sect">신비</div>
+    <div class="mysgrid">${MYSTERIES.map((m) => `<button class="glass mysbtn ${m.id === sel ? 'on' : ''}" data-mys="${m.id}" style="--mc:${isDark() ? m.color : ACCENT_LIGHT[m.id]}">
+      <svg viewBox="0 0 24 24">${MYS_ICON[m.id]}</svg><b>${m.name}</b><span>${MYS_DAYS[m.id]}${m.id === todayMys ? ' · 오늘' : ''}</span></button>`).join('')}</div>
+    <div class="sect">지향 <small>(선택)</small></div>
+    <input class="glass fintent" id="fIntent" placeholder="예) 레지오 활동을 위하여" maxlength="80" value="${esc(f.intent || '')}">`;
+  if (f.session) {
+    const fs = f.session, m = mysById(fs.mys), steps = buildFreeSteps(m), st = steps[Math.min(fs.step, steps.length - 1)];
+    h += `<button class="pill primary glass wide" id="fCont">이어서 바치기<small>${esc(m.name)} · ${st.bead != null && st.bead >= 5 ? `${Math.floor((st.bead - 5) / 11) + 1}단` : esc(st.kicker || '')}</small></button>
+      <button class="pill glass wide" id="fNew">${esc(mysById(sel).name)} 새로 시작</button>`;
+  } else {
+    h += `<button class="pill primary glass wide" id="fNew">${esc(mysById(sel).name)} 바치기</button>`;
+  }
+  v.innerHTML = h;
+  $('#fIntent', v).oninput = (e) => { f.intent = e.target.value; save(); };
+  v.onclick = (e) => {
+    const mb = e.target.closest('[data-mys]');
+    if (mb) { f.mys = mb.dataset.mys === todayMys ? null : mb.dataset.mys; save(); const y = v.scrollTop; render(); v.scrollTop = y; return; }
+    if (e.target.closest('#fCont')) { ui.sub = 'run'; return render(); }
+    if (e.target.closest('#fNew')) { ui.sub = 'run'; return startFree(sel); }
+    if (e.target.closest('#fReset')) {
+      if (!f.count) return;
+      const sh = modal(`<h3>단 수 초기화</h3><p class="note" style="font-size:15px;margin:0 4px">지금까지 센 <b>${f.count}단</b>을 0으로 되돌릴까요?<br>되돌린 뒤에는 다시 살릴 수 없습니다.</p>
+        <div class="row"><button class="pill glass" id="rNo">취소</button><button class="pill primary glass danger" id="rYes">초기화</button></div>`);
+      $('#rNo', sh).onclick = closeModal;
+      $('#rYes', sh).onclick = () => { f.count = 0; save(); closeModal(); render(); toast('단 수를 초기화했습니다'); };
+    }
+  };
+}
+function renderFreeSession(v, f) {
+  const fs = f.session, m = mysById(fs.mys), steps = buildFreeSteps(m);
+  renderPrayer(v, {
+    title: f.intent || '묵주기도', sub: `${m.name} · 바친 단 수 ${f.count}단`,
+    steps, mystery: m, get: () => fs.step, set: (i) => { fs.step = i; save(); },
+    advance: (i) => { // 한 단의 구원의 기도를 마치고 넘어갈 때 한 번만 센다
+      const d = steps[i].endDecade;
+      if (d != null && !fs.counted.includes(d)) { fs.counted.push(d); f.count++; save(); }
+    },
+    close: () => { ui.sub = null; render(); },
+    finish: () => { f.session = null; save(); ui.sub = null; ui.replaceNav = true; render(); toast(`묵주기도를 마쳤습니다 · 바친 단 수 ${f.count}단`); },
+  });
 }
 
 // ---------- 도움말 ----------
@@ -568,13 +701,14 @@ const HELP = [
   ['2-calendar.jpg', '달력 보기', '지향을 누르면 달력이 나옵니다. 녹색은 기도한 날, 빨간색은 빠진 날, 회색은 오늘과 앞으로의 날, ✝는 마지막 날입니다. 빨간 날을 누르면 그날 기도를 보충할 수 있습니다.'],
   ['3-tap.jpg', '기도 넘기기', '기도 화면의 왼쪽을 누르면 이전 기도, 가운데나 오른쪽을 누르면 다음 기도로 넘어갑니다. 긴 기도문은 위아래로 밀어서 읽습니다.'],
   ['4-beads.jpg', '묵주 위치', '묵주기도 차례에는 오른쪽에 묵주가 나옵니다. 아래 십자가에서 시작해 위로 올라가며, 지금 바치는 알이 크게 표시됩니다.'],
+  [null, '묵주기도 탭', '9일기도와 따로, 언제든 평범한 묵주기도를 바칠 수 있습니다. 신비를 고르고 지향을 적은 뒤(선택) 시작하세요. 한 단을 마칠 때마다 바친 단 수가 하나씩 늘고, 초기화로 0부터 다시 셀 수 있습니다.'],
   ['5-finish.jpg', '기도 마치기', '마지막 성호경 화면을 누르면 그날 기도가 기록되고 달력으로 돌아가 녹색 불이 켜집니다. 도중에 닫아도 다음에 하던 곳부터 이어집니다.'],
 ];
 function renderHelp(v) {
   let h = `<button class="back glass" id="bBack"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg>설정</button>
     <h1 style="margin-top:14px">도움말</h1>`;
   HELP.forEach(([img, title, text], i) => {
-    h += `<div class="glass helpcard"><img src="help/${isDark() ? img.replace('.jpg', '-dark.jpg') : img}" alt="${esc(title)}" loading="lazy"><div class="ht"><b>${i + 1}. ${esc(title)}</b><p>${esc(text)}</p></div></div>`;
+    h += `<div class="glass helpcard">${img ? `<img src="help/${isDark() ? img.replace('.jpg', '-dark.jpg') : img}" alt="${esc(title)}" loading="lazy">` : ''}<div class="ht"><b>${i + 1}. ${esc(title)}</b><p>${esc(text)}</p></div></div>`;
   });
   h += '<p class="note">설정에서 기록을 파일로 내보내 두면 휴대폰을 바꿔도 이어서 쓸 수 있습니다.</p>';
   v.innerHTML = h;
@@ -589,6 +723,10 @@ function renderSettings(v) {
     <button class="item glass" id="bHelp">도움말<em>그림으로 보는 사용법</em></button>
     <div class="sect">화면</div>
     <div class="glass seg" id="theme">${[['system', '시스템'], ['light', '라이트'], ['dark', '다크']].map(([k, l]) => `<button data-theme="${k}" class="${(data.theme || 'system') === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <div class="sect">기도문 글자 크기</div>
+    <div class="glass seg" id="fsz">${FONT_SIZES.map(([k, l]) => `<button data-fsz="${k}" class="${(data.fsz || 'm') === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <div class="sect">글꼴</div>
+    <div class="glass fonts">${FONTS.map(([k, l, d]) => `<button data-font="${k}" class="${(data.font || 'system') === k ? 'on' : ''}" style="font-family:${fontStack(k)}"><b>${l}</b><span>${d}</span><em>은총이 가득하신 마리아님, 기뻐하소서.</em></button>`).join('')}</div>
     <div class="sect">묵주</div>
     <div class="glass mats" id="mats">${Object.entries(BEAD_MATS).map(([k, m]) => `<button data-mat="${k}" class="${(data.bead || 'basic') === k ? 'on' : ''}">${swatchSvg(k)}<span>${m.l}</span></button>`).join('')}</div>
     <div class="sect">기도 화면</div>
@@ -613,6 +751,8 @@ function renderSettings(v) {
     if (e.target.closest('#bBack')) { ui.sub = null; return render(); }
     if (e.target.closest('#bHelp')) { ui.sub = 'help'; render(); v.scrollTop = 0; return; }
     const tb = e.target.closest('[data-theme]'); if (tb) { data.theme = tb.dataset.theme === 'system' ? undefined : tb.dataset.theme; save(); applyTheme(); const y = v.scrollTop; render(); v.scrollTop = y; return; }
+    const zb = e.target.closest('[data-fsz]'); if (zb) { data.fsz = zb.dataset.fsz === 'm' ? undefined : zb.dataset.fsz; save(); applyFont(); const y = v.scrollTop; render(); v.scrollTop = y; return; }
+    const fb = e.target.closest('[data-font]'); if (fb) { data.font = fb.dataset.font === 'system' ? undefined : fb.dataset.font; save(); applyFont(); const y = v.scrollTop; render(); v.scrollTop = y; return; }
     const mb = e.target.closest('[data-mat]'); if (mb) { data.bead = mb.dataset.mat === 'basic' ? undefined : mb.dataset.mat; save(); const y = v.scrollTop; render(); v.scrollTop = y; return; }
     if (e.target.closest('#bHap')) { data.haptics = data.haptics === false; save(); if (data.haptics) haptic(); const y = v.scrollTop; render(); v.scrollTop = y; return; }
     if (e.target.closest('#bUpd')) return checkUpdate(true);
@@ -625,7 +765,7 @@ function renderSettings(v) {
       const d = JSON.parse(txt);
       if (!d || !Array.isArray(d.intentions)) throw new Error('format');
       if (!confirm(`백업의 지향 ${d.intentions.length}개로 현재 기록을 바꿀까요?`)) return;
-      data = { intentions: d.intentions, session: null, haptics: data.haptics, tapHintSeen: data.tapHintSeen, theme: data.theme, bead: data.bead }; save(); ui.sub = null; render(); toast('가져왔습니다');
+      data = { intentions: d.intentions, session: null, haptics: data.haptics, tapHintSeen: data.tapHintSeen, theme: data.theme, bead: data.bead, font: data.font, fsz: data.fsz, free: data.free }; save(); ui.sub = null; render(); toast('가져왔습니다');
     }).catch(() => toast('백업 파일을 읽지 못했습니다'));
   };
 }
