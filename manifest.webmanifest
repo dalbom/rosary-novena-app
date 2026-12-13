@@ -50,6 +50,13 @@
       "type": "image/jpeg",
       "form_factor": "narrow",
       "label": "묵상 기도"
+    },
+    {
+      "src": "shots/5-free.jpg",
+      "sizes": "780x1688",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "묵주기도"
     }
   ]
 }

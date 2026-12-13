@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261213014542'; // build.sh 가 빌드 시각으로 바꿔 넣음
+const APP_VERSION = '20261213122143'; // build.sh 가 빌드 시각으로 바꿔 넣음
 const TOTAL = 54, HALF = 27, KEY = 'novena.v1';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -330,7 +330,7 @@ function renderLanding(v) {
     <img class="licon" src="icons/icon-192.png" alt="">
     <h1>묵주의 9일기도</h1>
     <p class="lsub">54일 동안 묵주기도를 날마다 이어 바치도록 돕는 앱입니다.</p>
-    <div class="lshots">${['1-list', '2-calendar', '3-rosary', '4-meditation'].map((n) => `<img src="shots/${n}${dk}.jpg" alt="">`).join('')}</div>
+    <div class="lshots">${['1-list', '2-calendar', '3-rosary', '4-meditation', '5-free'].map((n) => `<img src="shots/${n}${dk}.jpg" alt="">`).join('')}</div>
     <ul class="lfeat">
       <li><b>오늘 바칠 기도를 알아서</b>청원 27일·감사 27일과 그날의 신비를 순서대로 보여 줍니다.</li>
       <li><b>달력으로 한눈에</b>기도한 날은 녹색, 빠진 날은 빨간색. 빠진 날은 나중에 보충할 수 있어요.</li>
