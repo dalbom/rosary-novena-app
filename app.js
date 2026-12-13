@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261213122143'; // build.sh 가 빌드 시각으로 바꿔 넣음
+const APP_VERSION = '20261213163618'; // build.sh 가 빌드 시각으로 바꿔 넣음
 const TOTAL = 54, HALF = 27, KEY = 'novena.v1';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -470,20 +470,43 @@ function renderList(v) {
   };
 }
 
+// 9일기도는 한 번에 하나씩: 기간(54일)이 겹치는 지향은 만들 수 없다
+const clashOf = (start) => data.intentions.find((x) => start <= endOf(x) && x.start <= addDays(start, TOTAL - 1));
+// 겹치지 않는 가장 이른 시작일 (오늘 이후)
+function freeStart() {
+  let d = today(), c;
+  while ((c = clashOf(d))) d = addDays(endOf(c), 1);
+  return d;
+}
 function addIntention() {
   const s = modal(`<h3>새 지향</h3>
     <label>지향</label><input id="fTitle" placeholder="예) 가족의 건강을 위하여" maxlength="80">
-    <label>시작일</label><input id="fStart" type="date" value="${today()}">
-    <p class="note">시작일부터 54일(청원 27일 + 감사 27일) 동안 바칩니다.</p>
+    <label>시작일</label><input id="fStart" type="date" value="${freeStart()}">
+    <p class="note" id="fNote"></p>
     <div class="row"><button class="pill glass" id="fCancel">취소</button><button class="pill primary glass" id="fOk">추가</button></div>`);
+  const note = () => {
+    const st = $('#fStart', s).value, c = /^\d{4}-\d{2}-\d{2}$/.test(st) && clashOf(st);
+    $('#fNote', s).innerHTML = c
+      ? `<b style="color:var(--red)">'${esc(c.title)}' 기도 기간(${fmt(c.start)} ~ ${fmt(endOf(c))})과 겹칩니다.</b><br>9일기도는 한 번에 하나씩 바칩니다. <button class="linkbtn" id="fNext">${fmt(freeStartAfter(st))}부터 시작하기</button>`
+      : st ? `${fmt(st)}부터 ${fmt(addDays(st, TOTAL - 1))}까지 54일(청원 27일 + 감사 27일) 동안 바칩니다.` : '';
+    const nb = $('#fNext', s); if (nb) nb.onclick = () => { $('#fStart', s).value = freeStartAfter(st); note(); };
+  };
+  $('#fStart', s).oninput = note; note();
   $('#fCancel', s).onclick = closeModal;
   $('#fOk', s).onclick = () => {
     const title = $('#fTitle', s).value.trim(), start = $('#fStart', s).value;
     if (!title) return toast('지향을 입력하세요');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(start)) return toast('시작일을 선택하세요');
+    if (clashOf(start)) return toast('다른 9일기도 기간과 겹칩니다');
     const it = { id: Date.now().toString(36), title, start, done: {} };
     data.intentions.unshift(it); save(); closeModal(); ui.detail = it.id; render();
   };
+}
+// 고른 날짜와 겹치는 기도가 끝난 뒤, 다시 겹치지 않는 첫날
+function freeStartAfter(st) {
+  let d = st, c;
+  while ((c = clashOf(d))) d = addDays(endOf(c), 1);
+  return d;
 }
 
 // ---------- 달력 ----------
