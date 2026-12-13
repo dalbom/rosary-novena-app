@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261213174451'; // build.sh 가 빌드 시각으로 바꿔 넣음
+const APP_VERSION = '20261213174913'; // build.sh 가 빌드 시각으로 바꿔 넣음
 const TOTAL = 54, HALF = 27, KEY = 'novena.v1';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -327,10 +327,10 @@ function renderLanding(v) {
   document.body.classList.add('landing');
   const dk = isDark() ? '-dark' : '';
   v.innerHTML = `<div class="land">
-    <img class="licon" src="icons/icon-192${isDark() ? '-dark' : ''}.png" alt="">
+    <img class="licon" src="icons/icon-192${isDark() ? '-dark' : ''}.png?v=${APP_VERSION}" alt="">
     <h1>묵주의 9일기도</h1>
     <p class="lsub">54일 동안 묵주기도를 날마다 이어 바치도록 돕는 앱입니다.</p>
-    <div class="lshots">${['1-list', '2-calendar', '3-rosary', '4-meditation', '5-free'].map((n) => `<img src="shots/${n}${dk}.jpg" alt="">`).join('')}</div>
+    <div class="lshots">${['1-list', '2-calendar', '3-rosary', '4-meditation', '5-free'].map((n) => `<img src="shots/${n}${dk}.jpg?v=${APP_VERSION}" alt="">`).join('')}</div>
     <ul class="lfeat">
       <li><b>오늘 바칠 기도를 알아서</b>청원 27일·감사 27일과 그날의 신비를 순서대로 보여 줍니다.</li>
       <li><b>달력으로 한눈에</b>기도한 날은 녹색, 빠진 날은 빨간색. 빠진 날은 나중에 보충할 수 있어요.</li>
@@ -742,7 +742,7 @@ function renderHelp(v) {
   let h = `<button class="back glass" id="bBack"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg>설정</button>
     <h1 style="margin-top:14px">도움말</h1>`;
   HELP.forEach(([img, title, text], i) => {
-    h += `<div class="glass helpcard">${img ? `<img src="help/${isDark() ? img.replace('.jpg', '-dark.jpg') : img}" alt="${esc(title)}" loading="lazy">` : ''}<div class="ht"><b>${i + 1}. ${esc(title)}</b><p>${esc(text)}</p></div></div>`;
+    h += `<div class="glass helpcard">${img ? `<img src="help/${isDark() ? img.replace('.jpg', '-dark.jpg') : img}?v=${APP_VERSION}" alt="${esc(title)}" loading="lazy">` : ''}<div class="ht"><b>${i + 1}. ${esc(title)}</b><p>${esc(text)}</p></div></div>`;
   });
   h += '<p class="note">설정에서 기록을 파일로 내보내 두면 휴대폰을 바꿔도 이어서 쓸 수 있습니다.</p>';
   v.innerHTML = h;
