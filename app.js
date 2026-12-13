@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261213001154'; // build.sh 가 빌드 시각으로 바꿔 넣음
+const APP_VERSION = '20261213013738'; // build.sh 가 빌드 시각으로 바꿔 넣음
 const TOTAL = 54, HALF = 27, KEY = 'novena.v1';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -648,16 +648,15 @@ function renderFree(v) {
   if (ui.sub === 'run' && f.session) return renderFreeSession(v, f);
   setAccent();
   const todayMys = WEEK_MYS[new Date().getDay()], sel = f.mys || todayMys;
-  const rosaries = Math.floor(f.count / 5), rest = f.count % 5;
   let h = `<div class="head"><h1>묵주기도</h1></div>
     <div class="glass counter"><div><div class="cl">바친 단 수</div><div class="cn">${f.count}<small>단</small></div>
-      <div class="cs">${!f.count ? '한 단을 마칠 때마다 하나씩 셉니다' : rosaries ? `묵주기도 ${rosaries}번${rest ? ` + ${rest}단` : ''}` : '다섯 단이면 묵주기도 한 번'}</div></div>
+      <div class="cs">한 단을 마칠 때마다 하나씩 셉니다</div></div>
       <button class="pill glass" id="fReset"${f.count ? '' : ' disabled style="opacity:.4"'}>초기화</button></div>
     <div class="sect">신비</div>
     <div class="mysgrid">${MYSTERIES.map((m) => `<button class="glass mysbtn ${m.id === sel ? 'on' : ''}" data-mys="${m.id}" style="--mc:${isDark() ? m.color : ACCENT_LIGHT[m.id]}">
       <svg viewBox="0 0 24 24">${MYS_ICON[m.id]}</svg><b>${m.name}</b><span>${MYS_DAYS[m.id]}${m.id === todayMys ? ' · 오늘' : ''}</span></button>`).join('')}</div>
     <div class="sect">지향 <small>(선택)</small></div>
-    <input class="glass fintent" id="fIntent" placeholder="예) 레지오 활동을 위하여" maxlength="80" value="${esc(f.intent || '')}">`;
+    <input class="glass fintent" id="fIntent" placeholder="예) 세계 평화를 위하여" maxlength="80" value="${esc(f.intent || '')}">`;
   if (f.session) {
     const fs = f.session, m = mysById(fs.mys), steps = buildFreeSteps(m), st = steps[Math.min(fs.step, steps.length - 1)];
     h += `<button class="pill primary glass wide" id="fCont">이어서 바치기<small>${esc(m.name)} · ${st.bead != null && st.bead >= 5 ? `${Math.floor((st.bead - 5) / 11) + 1}단` : esc(st.kicker || '')}</small></button>
