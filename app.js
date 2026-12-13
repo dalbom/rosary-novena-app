@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261213013738'; // build.sh 가 빌드 시각으로 바꿔 넣음
+const APP_VERSION = '20261213013847'; // build.sh 가 빌드 시각으로 바꿔 넣음
 const TOTAL = 54, HALF = 27, KEY = 'novena.v1';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -725,7 +725,7 @@ function renderSettings(v) {
     <div class="sect">기도문 글자 크기</div>
     <div class="glass seg" id="fsz">${FONT_SIZES.map(([k, l]) => `<button data-fsz="${k}" class="${(data.fsz || 'm') === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div class="sect">글꼴</div>
-    <div class="glass fonts">${FONTS.map(([k, l, d]) => `<button data-font="${k}" class="${(data.font || 'system') === k ? 'on' : ''}" style="font-family:${fontStack(k)}"><b>${l}</b><span>${d}</span><em>은총이 가득하신 마리아님, 기뻐하소서.</em></button>`).join('')}</div>
+    <div class="glass fonts">${FONTS.map(([k, l, d]) => `<button data-font="${k}" class="${(data.font || 'system') === k ? 'on' : ''}" style="font-family:${fontStack(k).replace(/"/g, '&quot;')}"><b>${l}</b><span>${d}</span><em>은총이 가득하신 마리아님, 기뻐하소서.</em></button>`).join('')}</div>
     <div class="sect">묵주</div>
     <div class="glass mats" id="mats">${Object.entries(BEAD_MATS).map(([k, m]) => `<button data-mat="${k}" class="${(data.bead || 'basic') === k ? 'on' : ''}">${swatchSvg(k)}<span>${m.l}</span></button>`).join('')}</div>
     <div class="sect">기도 화면</div>
