@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261213013847'; // build.sh 가 빌드 시각으로 바꿔 넣음
+const APP_VERSION = '20261213014140'; // build.sh 가 빌드 시각으로 바꿔 넣음
 const TOTAL = 54, HALF = 27, KEY = 'novena.v1';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -649,8 +649,7 @@ function renderFree(v) {
   setAccent();
   const todayMys = WEEK_MYS[new Date().getDay()], sel = f.mys || todayMys;
   let h = `<div class="head"><h1>묵주기도</h1></div>
-    <div class="glass counter"><div><div class="cl">바친 단 수</div><div class="cn">${f.count}<small>단</small></div>
-      <div class="cs">한 단을 마칠 때마다 하나씩 셉니다</div></div>
+    <div class="glass counter"><div><div class="cl">바친 단 수</div><div class="cn">${f.count}<small>단</small></div></div>
       <button class="pill glass" id="fReset"${f.count ? '' : ' disabled style="opacity:.4"'}>초기화</button></div>
     <div class="sect">신비</div>
     <div class="mysgrid">${MYSTERIES.map((m) => `<button class="glass mysbtn ${m.id === sel ? 'on' : ''}" data-mys="${m.id}" style="--mc:${isDark() ? m.color : ACCENT_LIGHT[m.id]}">
@@ -665,6 +664,7 @@ function renderFree(v) {
     h += `<button class="pill primary glass wide" id="fNew">${esc(mysById(sel).name)} 바치기</button>`;
   }
   v.innerHTML = h;
+  alignUnit($('.cn', v)); document.fonts && document.fonts.ready.then(() => alignUnit($('.cn', v)));
   $('#fIntent', v).oninput = (e) => { f.intent = e.target.value; save(); };
   v.onclick = (e) => {
     const mb = e.target.closest('[data-mys]');
@@ -679,6 +679,17 @@ function renderFree(v) {
       $('#rYes', sh).onclick = () => { f.count = 0; save(); closeModal(); render(); toast('단 수를 초기화했습니다'); };
     }
   };
+}
+// 숫자와 '단'의 글자 밑선 맞추기: 숫자와 한글은 글꼴마다(아이폰은 서로 다른 글꼴로) 밑선 위치가 달라
+// 캔버스로 실제 글자 아래 끝을 재서 '단'을 그만큼 올리거나 내린다.
+function alignUnit(el) {
+  if (!el || !el.isConnected) return;
+  const sm = el.querySelector('small'); if (!sm) return;
+  const cx = (alignUnit.c = alignUnit.c || document.createElement('canvas').getContext('2d'));
+  const desc = (node, txt) => { const cs = getComputedStyle(node); cx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`; return cx.measureText(txt).actualBoundingBoxDescent; };
+  sm.style.position = 'relative'; sm.style.top = '0px';
+  const d = desc(sm, sm.textContent) - desc(el, el.firstChild.textContent);
+  sm.style.top = `${-d.toFixed(2)}px`;
 }
 function renderFreeSession(v, f) {
   const fs = f.session, m = mysById(fs.mys), steps = buildFreeSteps(m);
