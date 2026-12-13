@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261213163618'; // build.sh 가 빌드 시각으로 바꿔 넣음
+const APP_VERSION = '20261213174100'; // build.sh 가 빌드 시각으로 바꿔 넣음
 const TOTAL = 54, HALF = 27, KEY = 'novena.v1';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -327,7 +327,7 @@ function renderLanding(v) {
   document.body.classList.add('landing');
   const dk = isDark() ? '-dark' : '';
   v.innerHTML = `<div class="land">
-    <img class="licon" src="icons/icon-192.png" alt="">
+    <img class="licon" src="icons/icon-192${isDark() ? '-dark' : ''}.png" alt="">
     <h1>묵주의 9일기도</h1>
     <p class="lsub">54일 동안 묵주기도를 날마다 이어 바치도록 돕는 앱입니다.</p>
     <div class="lshots">${['1-list', '2-calendar', '3-rosary', '4-meditation', '5-free'].map((n) => `<img src="shots/${n}${dk}.jpg" alt="">`).join('')}</div>
