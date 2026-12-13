@@ -273,3 +273,10 @@ body.landing #view { padding-bottom: calc(var(--sab) + 28px); }
   #rotate svg { width: 46px; height: 46px; fill: none; stroke: currentColor; stroke-width: 1.6; }
   #rotate p { margin: 0; font-size: 16px; font-weight: 600; }
 }
+
+/* 설치 페이지 합계 */
+.lstat { display: none; justify-content: center; gap: 28px; margin: 4px 0 18px; }
+.lstat.on { display: flex; }
+.lstat div { text-align: center; }
+.lstat b { display: block; font-size: 26px; font-weight: 700; letter-spacing: -.02em; color: var(--accent); }
+.lstat span { font-size: 13px; color: var(--sub); }

@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261213174913'; // build.sh 가 빌드 시각으로 바꿔 넣음
+const APP_VERSION = '20261213222755'; // build.sh 가 빌드 시각으로 바꿔 넣음
 const TOTAL = 54, HALF = 27, KEY = 'novena.v1';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -323,6 +323,46 @@ function wantLanding() {
   return location.protocol === 'https:';
 }
 let showLanding = wantLanding();
+
+// ---------- 익명 통계 (설치 수, 바친 단 수) ----------
+// 기기마다 무작위 번호와 숫자만 보낸다. 지향·날짜·기도 내용은 보내지 않는다. 설정에서 끌 수 있다.
+const STATS_URL = 'https://rosary-novena-stats.appraisal-panel.workers.dev';
+function statQ() {
+  if (!data.stat) {
+    const r = new Uint8Array(12); crypto.getRandomValues(r);
+    // 처음 한 번: 이 앱에서 이미 바친 단 수(9일기도 하루 5단 + 묵주기도 탭)도 함께 더한다
+    const past = data.intentions.reduce((a, it) => a + Object.keys(it.done || {}).length * 5, 0) + ((data.free && data.free.count) || 0);
+    data.stat = { id: [...r].map((x) => x.toString(36).padStart(2, '0')).join(''), dec: 0, init: past, instSent: false };
+    save();
+  }
+  return data.stat;
+}
+function countDecades(n) { if (data.stats === false) return; statQ().dec += n; save(); flushStats(); }
+let statBusy = false;
+async function flushStats() {
+  if (data.stats === false || !/^(https:|http:\/\/localhost)/.test(STATS_URL) || statBusy || !navigator.onLine) return;
+  const q = statQ(), body = { id: q.id, inst: IS_STANDALONE && !q.instSent ? 1 : 0, dec: q.dec, init: q.init || 0 };
+  if (!body.inst && !body.dec && !body.init) return;
+  statBusy = true;
+  try {
+    const r = await fetch(STATS_URL + '/hit', { method: 'POST', body: JSON.stringify(body), keepalive: true }); // text/plain: 사전 요청 없이 보냄
+    if (r.ok) { q.dec = Math.max(0, q.dec - body.dec); if (body.inst) q.instSent = true; if (body.init) q.init = 0; save(); }
+  } catch (e) { /* 인터넷이 없으면 다음에 보냄 */ }
+  statBusy = false;
+}
+async function loadStats() {
+  if (!/^(https:|http:\/\/localhost)/.test(STATS_URL)) return;
+  try {
+    const r = await fetch(STATS_URL + '/stats'); if (!r.ok) return;
+    const t = await r.json(), el = $('#lStat'); if (!el || !(t.installs || t.decades)) return;
+    const n = (x) => Number(x).toLocaleString('ko-KR');
+    el.innerHTML = `<div><b>${n(t.installs)}</b><span>명이 설치</span></div><div><b>${n(t.decades)}</b><span>단을 바쳤습니다</span></div>`;
+    el.classList.add('on');
+  } catch (e) {}
+}
+setTimeout(flushStats, 1500);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushStats(); });
+window.addEventListener('online', flushStats);
 function renderLanding(v) {
   document.body.classList.add('landing');
   const dk = isDark() ? '-dark' : '';
@@ -330,18 +370,20 @@ function renderLanding(v) {
     <img class="licon" src="icons/icon-192${isDark() ? '-dark' : ''}.png?v=${APP_VERSION}" alt="">
     <h1>묵주의 9일기도</h1>
     <p class="lsub">54일 동안 묵주기도를 날마다 이어 바치도록 돕는 앱입니다.</p>
+    <div class="lstat" id="lStat"></div>
     <div class="lshots">${['1-list', '2-calendar', '3-rosary', '4-meditation', '5-free'].map((n) => `<img src="shots/${n}${dk}.jpg?v=${APP_VERSION}" alt="">`).join('')}</div>
     <ul class="lfeat">
       <li><b>오늘 바칠 기도를 알아서</b>청원 27일·감사 27일과 그날의 신비를 순서대로 보여 줍니다.</li>
       <li><b>달력으로 한눈에</b>기도한 날은 녹색, 빠진 날은 빨간색. 빠진 날은 나중에 보충할 수 있어요.</li>
       <li><b>묵주와 함께</b>지금 몇 단 몇 번째 알인지 묵주에 표시됩니다.</li>
       <li><b>언제든 묵주기도</b>9일기도와 따로 평범한 묵주기도를 바치고, 바친 단 수를 셉니다.</li>
-      <li><b>내 휴대폰에만 저장</b>인터넷 없이도 쓰고, 기록은 어디에도 보내지 않습니다.</li>
+      <li><b>내 휴대폰에만 저장</b>인터넷 없이도 쓰고, 지향과 기도 기록은 어디에도 보내지 않습니다. 바친 단 수만 익명으로 합산합니다.</li>
     </ul>
     <button class="pill primary glass lbtn" id="lInstall">설치하기</button>
     <button class="lweb" id="lWeb">설치하지 않고 브라우저에서 쓰기</button>
     <p class="lfoot">기도문 출처: 『묵주기도로 드리는 9일기도』 ⓒ 아베마리아출판사(2003), 『가톨릭 기도서』 ⓒ 한국천주교중앙협의회<br>개인의 기도 생활을 돕기 위한 비영리 앱입니다.</p>
   </div>`;
+  loadStats();
   v.onclick = async (e) => {
     if (e.target.closest('#lWeb')) {
       try { localStorage.setItem('novena.web', '1'); } catch (err) { /* */ }
@@ -597,7 +639,8 @@ function renderSession(v, s) {
     steps: buildSteps(n), mystery: di.mystery, get: () => s.step, set: (i) => { s.step = i; save(); },
     close: () => { data.session = null; save(); ui.tab = 'list'; ui.detail = it.id; render(); },
     finish: () => {
-      it.done = it.done || {}; it.done[s.date] = true; data.session = null; save();
+      it.done = it.done || {}; const first = !it.done[s.date]; it.done[s.date] = true; data.session = null; save();
+      if (first) countDecades(5);
       ui.tab = 'list'; ui.detail = it.id; ui.sub = null; ui.flash = s.date; ui.replaceNav = true; render();
       toast(doneCount(it) >= TOTAL ? '54일 기도를 모두 마쳤습니다 ✝' : '기도를 마쳤습니다');
     },
@@ -721,7 +764,7 @@ function renderFreeSession(v, f) {
     steps, mystery: m, get: () => fs.step, set: (i) => { fs.step = i; save(); },
     advance: (i) => { // 한 단의 구원의 기도를 마치고 넘어갈 때 한 번만 센다
       const d = steps[i].endDecade;
-      if (d != null && !fs.counted.includes(d)) { fs.counted.push(d); f.count++; save(); }
+      if (d != null && !fs.counted.includes(d)) { fs.counted.push(d); f.count++; save(); countDecades(1); }
     },
     close: () => { ui.sub = null; render(); },
     finish: () => { f.session = null; save(); ui.sub = null; ui.replaceNav = true; render(); toast(`묵주기도를 마쳤습니다 · 바친 단 수 ${f.count}단`); },
@@ -736,7 +779,7 @@ const HELP = [
   ['4-beads.jpg', '묵주 위치', '묵주기도 차례에는 오른쪽에 묵주가 나옵니다. 아래 십자가에서 시작해 위로 올라가며, 지금 바치는 알이 크게 표시됩니다.'],
   ['5-finish.jpg', '기도 마치기', '마지막 성호경 화면을 누르면 그날 기도가 기록되고 달력으로 돌아가 녹색 불이 켜집니다. 도중에 닫아도 다음에 하던 곳부터 이어집니다.'],
   ['6-free.jpg', '묵주기도 탭', '9일기도와 따로, 언제든 평범한 묵주기도를 바칠 수 있습니다. 신비를 고르고 지향을 적은 뒤(선택) 시작하세요. 한 단을 마칠 때마다 바친 단 수가 하나씩 늘고, 초기화로 0부터 다시 셀 수 있습니다.'],
-  [null, '설정', '화면 밝기(시스템·라이트·다크), 기도문 글자 크기, 글꼴, 묵주 재질, 넘길 때 진동을 고를 수 있습니다. 기록은 이 휴대폰에만 저장되니 가끔 백업을 받아 두세요.'],
+  [null, '설정', '화면 밝기(시스템·라이트·다크), 기도문 글자 크기, 글꼴, 묵주 재질, 넘길 때 진동을 고를 수 있습니다. 기록은 이 휴대폰에만 저장되니 가끔 백업을 받아 두세요. 바친 단 수와 설치 여부만 익명으로 합산되며, 설정에서 끌 수 있습니다.'],
 ];
 function renderHelp(v) {
   let h = `<button class="back glass" id="bBack"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg>설정</button>
@@ -766,6 +809,8 @@ function renderSettings(v) {
     <div class="sect">기도 화면</div>
     <button class="item glass" id="bHap">넘길 때 진동<em class="${data.haptics === false ? '' : 'ok'}">${data.haptics === false ? '끔' : '켬'}</em></button>
     <div class="sect">앱</div>
+    <button class="item glass" id="bStat">익명 통계 보내기<em class="${data.stats === false ? '' : 'ok'}">${data.stats === false ? '끔' : '켬'}</em></button>
+    <p class="note" style="margin:6px 6px 10px">바친 단 수와 설치 여부만 숫자로 보내 설치 페이지의 합계에 더합니다. 지향·날짜·기도 내용은 보내지 않습니다.</p>
     <button class="item glass" id="bUpd">업데이트 확인<em id="verLbl">현재 버전 ${esc(verLabel(APP_VERSION))}</em></button>
     <div class="sect">백업</div>
     <button class="item glass" id="bExp">기록 내보내기<em>파일로 저장</em></button>
@@ -790,6 +835,7 @@ function renderSettings(v) {
     const fb = e.target.closest('[data-font]'); if (fb) { data.font = fb.dataset.font === 'system' ? undefined : fb.dataset.font; save(); applyFont(); const y = v.scrollTop; render(); v.scrollTop = y; return; }
     const mb = e.target.closest('[data-mat]'); if (mb) { data.bead = mb.dataset.mat === 'basic' ? undefined : mb.dataset.mat; save(); const y = v.scrollTop; render(); v.scrollTop = y; return; }
     if (e.target.closest('#bHap')) { data.haptics = data.haptics === false; save(); if (data.haptics) haptic(); const y = v.scrollTop; render(); v.scrollTop = y; return; }
+    if (e.target.closest('#bStat')) { data.stats = data.stats === false ? undefined : false; if (data.stats === false && data.stat) data.stat.dec = 0; save(); const y = v.scrollTop; render(); v.scrollTop = y; if (data.stats !== false) flushStats(); return; }
     if (e.target.closest('#bUpd')) return checkUpdate(true);
     if (e.target.closest('#bExp')) return exportData();
     if (e.target.closest('#bImp')) return $('#fImp').click();
@@ -800,7 +846,7 @@ function renderSettings(v) {
       const d = JSON.parse(txt);
       if (!d || !Array.isArray(d.intentions)) throw new Error('format');
       if (!confirm(`백업의 지향 ${d.intentions.length}개로 현재 기록을 바꿀까요?`)) return;
-      data = { intentions: d.intentions, session: null, haptics: data.haptics, tapHintSeen: data.tapHintSeen, theme: data.theme, bead: data.bead, font: data.font, fsz: data.fsz, free: data.free }; save(); ui.sub = null; render(); toast('가져왔습니다');
+      data = { intentions: d.intentions, session: null, haptics: data.haptics, tapHintSeen: data.tapHintSeen, theme: data.theme, bead: data.bead, font: data.font, fsz: data.fsz, free: data.free, stat: data.stat, stats: data.stats }; save(); ui.sub = null; render(); toast('가져왔습니다');
     }).catch(() => toast('백업 파일을 읽지 못했습니다'));
   };
 }
