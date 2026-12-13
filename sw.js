@@ -1,5 +1,5 @@
 // 오프라인 캐시. VERSION 은 build.sh 가 빌드할 때마다 바꿔 넣는다.
-const VERSION = 'novena-20261213223039';
+const VERSION = 'novena-20261213224330';
 const FILES = ['./', 'index.html', 'style.css', 'prayers.js', 'app.js', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-192-dark.png', 'icons/icon-512.png',
   ...['1-add', '2-calendar', '3-tap', '4-beads', '5-finish', '6-free'].flatMap((n) => [`help/${n}.jpg`, `help/${n}-dark.jpg`]),
   ...['1-list', '2-calendar', '3-rosary', '4-meditation', '5-free'].flatMap((n) => [`shots/${n}.jpg`, `shots/${n}-dark.jpg`])];
