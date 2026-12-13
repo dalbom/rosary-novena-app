@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261213222755'; // build.sh 가 빌드 시각으로 바꿔 넣음
+const APP_VERSION = '20261213222922'; // build.sh 가 빌드 시각으로 바꿔 넣음
 const TOTAL = 54, HALF = 27, KEY = 'novena.v1';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -887,9 +887,17 @@ function showUpdateBar() {
 async function applyUpdate() {
   toast('업데이트 중…');
   try {
+    // 1) 브라우저가 잠시 들고 있는 옛 파일을 서버의 새 파일로 바꿔 둔다
+    await Promise.all(['./', 'index.html', 'app.js', 'style.css', 'prayers.js', 'manifest.webmanifest', 'sw.js'].map((u) => fetch(u, { cache: 'reload' }).catch(() => {})));
+    // 2) 새 서비스 워커가 자리 잡을 때까지 잠깐 기다린다 (최대 4초)
     const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
-    if (reg) await reg.update().catch(() => {});
-    if (window.caches) { const ks = await caches.keys(); await Promise.all(ks.map((k) => caches.delete(k))); }
+    if (reg) {
+      await reg.update().catch(() => {});
+      const nw = reg.installing || reg.waiting;
+      if (nw) await new Promise((ok) => { const t = setTimeout(ok, 4000); nw.addEventListener('statechange', () => { if (nw.state === 'activated') { clearTimeout(t); ok(); } }); });
+    }
+    // 3) 앱 파일 캐시 비우기 (글꼴은 남김)
+    if (window.caches) { const ks = await caches.keys(); await Promise.all(ks.filter((k) => k !== 'fonts').map((k) => caches.delete(k))); }
   } catch (e) { /* 그래도 새로고침 */ }
   location.reload(); // 기도 진행 위치와 기록은 저장돼 있어 그대로 이어짐
 }
